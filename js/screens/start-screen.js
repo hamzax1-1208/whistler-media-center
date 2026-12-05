@@ -54,16 +54,21 @@ function createStartScreen() {
       const entryElement = cloneTemplate('start-entry-template');
       setIcon(selectElement('.start-entry-icon', entryElement), entry.icon);
       selectElement('.start-entry-label', entryElement).textContent = entry.label;
-      entryElement.addEventListener('mouseenter', () => {
-        screen.focusedIndex = index;
-        paint();
-      });
-      entryElement.addEventListener('click', () => {
-        screen.focusedIndex = index;
-        paint();
-        entry.open();
-      });
+      entryElement.dataset.index = String(index);
       menu.appendChild(entryElement);
+    });
+    // event delegation: the menu listens for all of its entries
+    delegateItemEvents(menu, {
+      onHover: (index) => {
+        if (screen.focusedIndex === index) return;
+        screen.focusedIndex = index;
+        paint();
+      },
+      onClick: (index) => {
+        screen.focusedIndex = index;
+        paint();
+        entries[index].open();
+      },
     });
 
     mountScreen(element);

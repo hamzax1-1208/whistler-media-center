@@ -141,11 +141,7 @@ function createBrowseScreen(initialSpec) {
         dot.hidden = false;
         dot.classList.toggle('is-on', Boolean(mode.isOn));
       }
-      modeItem.addEventListener('mouseenter', () => focusMode(index));
-      modeItem.addEventListener('click', () => {
-        focusMode(index);
-        screen.activate();
-      });
+      modeItem.dataset.index = String(index);
       modeList.appendChild(modeItem);
     });
   }
@@ -274,11 +270,7 @@ function createBrowseScreen(initialSpec) {
     items.slice(firstIndex, firstIndex + itemsPerPage).forEach((item, offset) => {
       const index = firstIndex + offset;
       const itemElement = isTileView() ? createTile(item) : createRow(item);
-      itemElement.addEventListener('mouseenter', () => focusItem(index));
-      itemElement.addEventListener('click', () => {
-        focusItem(index);
-        screen.activate();
-      });
+      itemElement.dataset.index = String(index);
       host.appendChild(itemElement);
     });
 
@@ -371,6 +363,27 @@ function createBrowseScreen(initialSpec) {
     else if (spec.numbered) hostSelector = 'ol.row-list';
     screen.itemHost = selectElement(hostSelector, element);
     screen.itemHost.hidden = false;
+
+    // one listener per list, not one per tile or row: renderItems() replaces the items on
+    // every page turn, and the listeners on the list keep working for the new ones
+    delegateItemEvents(screen.itemHost, {
+      onHover: (index) => {
+        if (screen.focusColumn !== 'items' || screen.itemIndex !== index) focusItem(index);
+      },
+      onClick: (index) => {
+        focusItem(index);
+        screen.activate();
+      },
+    });
+    delegateItemEvents(selectElement('.mode-list', element), {
+      onHover: (index) => {
+        if (screen.focusColumn !== 'modes' || screen.modeIndex !== index) focusMode(index);
+      },
+      onClick: (index) => {
+        focusMode(index);
+        screen.activate();
+      },
+    });
 
     const items = visibleItems();
     const modeCount = visibleModes().length;

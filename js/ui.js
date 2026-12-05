@@ -39,6 +39,18 @@ function paintDialogFocus() {
   });
 }
 
+// event delegation: every message box makes new buttons, but the button row listens once
+delegateItemEvents(dialogButtons, {
+  onHover: (index) => {
+    if (!activeDialog || activeDialog.focusedIndex === index) return;
+    activeDialog.focusedIndex = index;
+    paintDialogFocus();
+  },
+  onClick: (index) => {
+    if (activeDialog) activeDialog.finish(index);
+  },
+});
+
 /**
  * Asks a question and waits for the answer.
  * @param {object} options
@@ -61,11 +73,7 @@ function showDialog({ title, text, buttons = ['Yes', 'No'], defaultIndex = 0 }) 
     buttons.forEach((label, index) => {
       const button = createElement('button', 'slab dialog-button', label);
       button.type = 'button';
-      button.addEventListener('click', () => finish(index));
-      button.addEventListener('mouseenter', () => {
-        activeDialog.focusedIndex = index;
-        paintDialogFocus();
-      });
+      button.dataset.index = String(index);
       dialogButtons.appendChild(button);
     });
     activeDialog = {

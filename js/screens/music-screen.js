@@ -445,15 +445,20 @@ function createNowPlayingScreen() {
         dot.hidden = false;
         dot.classList.toggle('is-on', Boolean(mode.isOn));
       }
-      modeItem.addEventListener('mouseenter', () => {
+      modeItem.dataset.index = String(index);
+      modeList.appendChild(modeItem);
+    });
+    // event delegation: one pair of listeners on the list serves every command
+    delegateItemEvents(modeList, {
+      onHover: (index) => {
+        if (screen.modeIndex === index) return;
         screen.modeIndex = index;
         paint();
-      });
-      modeItem.addEventListener('click', () => {
+      },
+      onClick: (index) => {
         screen.modeIndex = index;
-        runMode(mode);
-      });
-      modeList.appendChild(modeItem);
+        runMode(modes[index]);
+      },
     });
 
     const cover = selectElement('.now-playing-cover', element);

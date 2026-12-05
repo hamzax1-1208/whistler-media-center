@@ -568,16 +568,7 @@ const videoPlayer = (() => {
         dot.classList.toggle('is-on', Boolean(item.isOn));
       }
       row.classList.toggle('is-focused', index === menu.focusedIndex);
-      row.addEventListener('mouseenter', () => {
-        if (menu.focusedIndex === index) return;
-        menu.focusedIndex = index;
-        renderMenu();
-      });
-      row.addEventListener('click', (event) => {
-        event.stopPropagation();
-        menu.focusedIndex = index;
-        activateMenuItem();
-      });
+      row.dataset.index = String(index);
       menuList.appendChild(row);
     });
     menuElement.hidden = false;
@@ -994,6 +985,21 @@ const videoPlayer = (() => {
   selectElement('#osd-close-button').addEventListener('click', (event) => {
     event.stopPropagation();
     close();
+  });
+  // event delegation: the menu list is filled again every time the menu changes, so it is the
+  // list that listens, not each row
+  delegateItemEvents(menuList, {
+    onHover: (index) => {
+      if (!state.menu || state.menu.focusedIndex === index) return;
+      state.menu.focusedIndex = index;
+      renderMenu();
+    },
+    onClick: (index, event) => {
+      event.stopPropagation(); // the click must not reach the video and pause it
+      if (!state.menu) return;
+      state.menu.focusedIndex = index;
+      activateMenuItem();
+    },
   });
 
   // ---------------------------------------------------------------- keys

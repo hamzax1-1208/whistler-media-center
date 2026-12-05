@@ -54,7 +54,11 @@ function createSettingsScreen() {
   async function forgetResumePoints() {
     const question = 'Forget where every video was stopped, and which ones were watched?';
     if (!(await confirmAction('FORGET RESUME POINTS', question))) return;
+    const count = Object.keys(appState.resume).length;
     for (const path of Object.keys(appState.resume)) await clearResumePoint(path);
+    showToast(
+      count > 0 ? `Forgot ${pluralize(count, 'resume point')}` : 'There were no resume points',
+    );
     showPage();
   }
 
@@ -208,6 +212,7 @@ function createSettingsScreen() {
     );
     await saveRoots();
     scanCache.clear();
+    showToast(`Removed "${folderDisplayName(root)}" from My ${library.name}`);
     showPage();
   }
 

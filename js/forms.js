@@ -10,6 +10,20 @@ const SUBTITLE_LANGUAGES = [...selectElement('#subtitle-language').options].map(
   name: option.textContent,
 }));
 
+/**
+ * Patterns that text fields must match, checked with RegExp.test() after the length rules.
+ * Display name: starts with a letter (Turkish letters too, thanks to \p{L} and the u flag),
+ * then letters, digits, spaces, dots, hyphens, apostrophes or underscores; no two spaces in a row.
+ */
+const DISPLAY_NAME_PATTERN = /^\p{L}(?:[\p{L}\p{N}._'-]| (?! ))*$/u;
+const TEXT_FIELD_PATTERNS = {
+  displayName: {
+    pattern: DISPLAY_NAME_PATTERN,
+    message:
+      "Display name must start with a letter and may only use letters, digits, single spaces and . - _ '",
+  },
+};
+
 const formPanel = (() => {
   const overlay = selectElement('#form-overlay');
   const profileForm = selectElement('#profile-form');
@@ -44,6 +58,8 @@ const formPanel = (() => {
     if (field.maxLength > 0 && value.length > field.maxLength) {
       return `${label} can be at most ${field.maxLength} characters long.`;
     }
+    const textRule = TEXT_FIELD_PATTERNS[field.name];
+    if (textRule && !textRule.pattern.test(value)) return textRule.message;
     if (field.type === 'number') {
       const number = Number(value);
       if (!Number.isFinite(number)) return `${label} must be a number.`;

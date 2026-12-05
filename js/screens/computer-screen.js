@@ -151,6 +151,7 @@ function createFolderScreen(folderPath) {
     if (!(await confirmAction('FORGET FOLDER', question))) return;
     await mediaSource.forgetFolder(folderPath);
     scanCache.clear();
+    showToast(`Forgot "${displayPath}"`);
     goBack();
   }
 

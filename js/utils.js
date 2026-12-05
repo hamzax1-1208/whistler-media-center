@@ -30,6 +30,38 @@ function createElement(tagName, className = '', text = null) {
 }
 
 /**
+ * Event delegation: ONE listener on a container handles every item inside it, including the
+ * items that are drawn again later. Each item carries its position as data-index.
+ * event.target is the element the mouse is really on (maybe a label or an icon inside the
+ * item); closest() climbs from there to the item; event.currentTarget is the container itself.
+ * @param {HTMLElement} container the list, grid or menu that holds the items
+ * @param {object} handlers
+ * @param {(index: number, event: MouseEvent) => void} [handlers.onHover] the mouse came over an item
+ * @param {(index: number, event: MouseEvent) => void} [handlers.onClick] an item was clicked
+ */
+function delegateItemEvents(container, { onHover, onClick }) {
+  /** The data-index of the item under the event, or -1 when it is not on an item. */
+  const indexOfItem = (event) => {
+    if (!(event.target instanceof Element)) return -1;
+    const item = event.target.closest('[data-index]');
+    if (!item || !event.currentTarget.contains(item)) return -1;
+    return Number(item.dataset.index);
+  };
+  if (onHover) {
+    container.addEventListener('mouseover', (event) => {
+      const index = indexOfItem(event);
+      if (index >= 0) onHover(index, event);
+    });
+  }
+  if (onClick) {
+    container.addEventListener('click', (event) => {
+      const index = indexOfItem(event);
+      if (index >= 0) onClick(index, event);
+    });
+  }
+}
+
+/**
  * Copies a <template> from index.html and returns the copy's root element.
  * @param {string} templateId id of the <template>
  * @returns {HTMLElement}
