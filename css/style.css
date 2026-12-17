@@ -1072,10 +1072,13 @@
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
     animation: toast-in 0.2s ease-out;
   }
+  /* Başlangıç karesi #toast'un dönüşümünü aynen tekrarlar, yalnızca 10 piksel aşağıdan başlar.
+     Tanımsız bir değişken (eskiden yanlışlıkla --s yazılmıştı) bütün transform satırını
+     geçersiz kılar: kutu ortalanmadan ve ölçeklenmeden başlar, yana doğru sıçrardı. */
   @keyframes toast-in {
     from {
       opacity: 0;
-      transform: translateX(-50%) scale(var(--s)) translateY(10px);
+      transform: translateX(-50%) scale(var(--stage-scale)) translateY(10px);
     }
   }
 
