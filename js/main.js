@@ -1,77 +1,126 @@
 'use strict';
-/* main.js — the entry point. Every other script only defines things; this one starts the
-   app: it picks where the media comes from, loads what was saved, applies the theme and
-   opens the start screen.
+/* main.js — uygulamanın giriş noktası (başlatıcı dosya).
 
-   Load order (see the <script> tags at the end of index.html):
+   Diğer bütün betikler yalnızca fonksiyon, sabit ve nesne TANIMLAR; hiçbiri kendi başına
+   uygulamayı çalıştırmaz. Bu dosya ise en son yüklenir ve uygulamayı ayağa kaldırır:
+     1. Medyanın nereden okunacağını seçer (tarayıcı klasörleri ya da isteğe bağlı server.js).
+     2. Daha önceki ziyaretlerde kaydedilen durumu (localStorage) yükler.
+     3. Kayıtlı temayı ve ses düzeyini uygular.
+     4. Başlat ekranını açar ve sayfa genelindeki olay dinleyicilerini bağlar.
+
+   Yükleme sırası önemlidir, çünkü betikler ES modülü değil, klasik <script> etiketleridir
+   (modüller file:// üzerinden açılan sayfada tarayıcı tarafından engellenir). Bir dosya,
+   kendinden ÖNCE yüklenen dosyaların global tanımlarını kullanabilir. Sıra, index.html'in
+   sonundaki <script> etiketlerinde görülür:
      utils -> parsers -> source -> state -> ui -> forms -> navigation -> library ->
-     browse-screen -> the three players -> the screens -> input -> main                */
+     browse-screen -> üç oynatıcı -> ekranlar -> input -> main                            */
 
 /**
- * Remembered folders need the user's OK again in every session.
- * Chrome and Edge keep the folder and ask once for permission. Firefox and Safari forget the
- * folder itself, so each one is picked again; it keeps its id, so the library and the
- * resume points still match.
+ * Hatırlanan klasörlere yeni oturumda yeniden erişim izni ister.
+ *
+ * Tarayıcılar güvenlik gereği, bir sayfanın diskteki klasörü okumasına her oturumda yeniden
+ * kullanıcı onayıyla izin verir. İki durum vardır:
+ *  - Chrome ve Edge: Klasörün kendisini (FileSystemDirectoryHandle) IndexedDB'de saklayabilir.
+ *    Kullanıcıya tek bir soru sorulur, "Reconnect" denince bütün klasörlerin izni yenilenir.
+ *  - Firefox ve Safari: Klasör erişimini oturumlar arasında hiç saklayamaz. Bu yüzden her
+ *    klasör için "aynı klasörü yeniden seçin" denir. Klasörün kimliği (id) localStorage'daki
+ *    kayıtta durduğundan, yeniden seçilen klasör aynı kimliği alır; kütüphane ve kaldığı yer
+ *    kayıtları böylece kaldığı yerden eşleşir.
+ * İşlem bitince tarama önbelleği temizlenir ve ekran yeniden çizilir ki yeni erişilebilen
+ * dosyalar listede görünsün.
  */
 async function reconnectFolders() {
+  // canRememberFolders: tarayıcı klasör erişimini saklayabiliyor mu (Chrome/Edge: evet)
   if (mediaSource.canRememberFolders) {
     const answer = await showDialog({
       title: 'Reconnect folders',
       text: 'The browser remembers your folders but needs your OK before reading them again this session.',
       buttons: ['Reconnect', 'Later'],
     });
+    // showDialog basılan düğmenin sırasını döndürür: 0 = "Reconnect", 1 = "Later"
     if (answer !== 0) return;
     const reconnected = await mediaSource.reconnect();
     showToast(reconnected ? 'Folders reconnected' : 'Some folders were not reconnected', 1600);
   } else {
+    // Firefox / Safari: erişimi kaybolan her klasör için kullanıcıdan sırayla yeniden seçim iste
     for (const folderName of mediaSource.missingFolders()) {
       const answer = await showDialog({
         title: 'Pick the folder again',
         text: `This browser doesn't keep folder access between sessions. Pick "${folderName}" again to carry on where you left off, or drop it onto the page.`,
         buttons: ['Pick folder', 'Later'],
       });
+      // "Later" denirse kalan klasörleri de sormadan döngüden çık; kullanıcı sonra seçebilir
       if (answer !== 0) break;
       const reconnected = await mediaSource.reconnectMissing(folderName);
       showToast(reconnected ? `${folderName} reconnected` : `${folderName} not reconnected`, 1500);
     }
   }
+  // eski tarama sonuçları erişimsiz klasörlere göre üretilmişti: temizle ve ekranı yeniden çiz
   scanCache.clear();
   rerenderCurrentScreen();
 }
 
-/** Loads the saved state; a missing or damaged save falls back to an empty library. */
+/**
+ * Kaydedilmiş durumu (kütüphane klasörleri, kaldığı yerler, ayarlar) yükler.
+ *
+ * Asıl okuma mediaSource.loadState() içinde yapılır (tarayıcı kaynağında localStorage'dan,
+ * sunucu kaynağında server.js'ten). Burada ikinci bir güvenlik katmanı vardır: okuma tamamen
+ * başarısız olursa kullanıcıya kısa bir bildirim gösterilir ve uygulama boş bir kütüphaneyle
+ * açılmaya devam eder. Ardından üç ana parçanın (roots, resume, settings) her biri ayrı ayrı
+ * denetlenir; eksik olan parça boş bir değerle doldurulur. Böylece kodun geri kalanı
+ * "appState.roots tanımsız" gibi hatalarla hiç karşılaşmaz.
+ */
 async function loadSavedState() {
   try {
     appState = await mediaSource.loadState();
   } catch (error) {
+    // teknik ayrıntı konsola, anlaşılır ileti ekrana
     reportProblem('Loading the saved state', error);
     showToast('Your saved settings could not be read; starting fresh', 3000);
   }
+  // null / undefined koruması: eksik parça varsa boş yapıyla tamamla
   appState.roots = appState.roots || { videos: [], music: [], pictures: [] };
   appState.resume = appState.resume || {};
   appState.settings = appState.settings || {};
 }
 
+/**
+ * Uygulamayı başlatır. Adımlar sırayla ve bekleyerek (await) yapılır, çünkü her adım bir
+ * öncekinin sonucuna dayanır: tema ve ses düzeyi ayarlardan okunur, ayarlar da kaynaktan
+ * yüklenir.
+ */
 async function startApp() {
+  // 1. Kaynak seçimi: sayfa server.js tarafından mı sunuluyor, yoksa tarayıcı klasörleri mi?
   mediaSource = await Source.detect();
+  // 2. localStorage'daki kayıtlı durumu belleğe (appState) al
   await loadSavedState();
+  // 3. Görünüm: kayıtlı temayı <body> üzerine uygula, kayıtlı ses düzeyini sessizce ayarla
   applyTheme();
   setVolume(getSetting('volume'), { announce: false, save: false });
+  // 4. İlk ekran: başlat menüsü. Ekran yığınının en altında hep bu ekran durur.
   openScreen(createStartScreen());
 
+  // Arayüz seslerinin dosyaları yüklenmeye başlasın (hangisinin var olduğu da böylece anlaşılır)
   uiSounds.probe();
-  // browsers only allow sound after a key press, so the startup sound waits for the first one
+  // Tarayıcılar, kullanıcı bir tuşa basmadan ses çalınmasına izin vermez. Bu yüzden açılış
+  // sesi ilk tuş basışını bekler; { once: true } dinleyicinin yalnızca bir kez çalışmasını sağlar.
   window.addEventListener('keydown', () => uiSounds.play('intro'), { once: true });
+  // Müzik başka bir parçaya geçtiğinde: alt şeritteki "şimdi çalan" bilgisini ve (isteyen)
+  // açık ekranı güncelle. Olay, music-player.js tarafından document üzerinde yayınlanır.
   document.addEventListener(TRACK_CHANGE_EVENT, () => {
     updateNowPlayingBar();
     if (currentScreen && currentScreen.onTrackChange) currentScreen.onTrackChange();
   });
-  // closing the tab in the middle of a video still saves where it was
+  // Sekme bir videonun ortasında kapatılsa bile kaldığı yer kaydedilsin: oynatıcıyı kapatmak
+  // kaldığı saniyeyi localStorage'a yazar (video-player.js -> saveResumePoint).
   window.addEventListener('beforeunload', () => {
     if (videoPlayer.isOpen()) videoPlayer.close();
   });
+  // Sayfanın tamamını klasör bırakma alanı yap (sürükle-bırak ile klasör açma, input.js)
   installDropTarget();
 
+  // Tarayıcının klasör erişimi hiç yoksa kullanıcıya açıkça söyle; varsa ama izin
+  // yenilenmesi gerekiyorsa yeniden bağlanma sorusunu sor.
   if (mediaSource.local && !mediaSource.isSupported()) {
     await showMessage(
       'Folder access',
@@ -82,6 +131,8 @@ async function startApp() {
   }
 }
 
+// Başlatma sırasında yakalanmamış bir hata olursa sayfa boş kalmasın: hatayı konsola yaz ve
+// kullanıcıya sayfayı yenilemesini söyleyen bir ileti kutusu göster.
 startApp().catch((error) => {
   reportProblem('Starting Whistler', error);
   showMessage('Whistler could not start', `${error.message}\nReload the page to try again.`);

@@ -1,40 +1,64 @@
 'use strict';
-/* source.js — where the media comes from. There are two sources with the same functions,
-   so the screens never need to know which one they are talking to:
+/* source.js — medyanın nereden geldiği ve kalıcı verilerin (localStorage) okunup yazılması.
 
-   Local source   The page reads folders by itself. In Chrome and Edge the File System Access
-                  API hands over a folder and the browser remembers it; in Firefox and Safari a
-                  folder is picked (or dropped) each session. Every parser runs in the page.
-                  Nothing is installed and nothing runs in the background.
-   Server source  The optional server.js reads the PC and the page asks it over HTTP. For
-                  watching from another device on the network.
+   Aynı fonksiyonlara sahip iki kaynak vardır; böylece ekranlar hangisiyle konuştuklarını
+   hiçbir zaman bilmek zorunda kalmaz (ikisi de aynı "arayüzü" sunar):
 
-   Paths: the local source has no real paths. An opened folder gets an id, and everything
-   inside it is addressed as "id/sub/folder/file.mkv".                                    */
+   Yerel kaynak    Sayfa klasörleri kendisi okur. Chrome ve Edge'de File System Access API
+   (local)         bir klasörü sayfaya verir ve tarayıcı onu hatırlar; Firefox ve Safari'de
+                   klasör her oturumda yeniden seçilir (ya da sürüklenip bırakılır). Bütün
+                   dosya çözümleyiciler (parsers.js) sayfanın içinde çalışır. Hiçbir şey
+                   kurulmaz, arka planda hiçbir şey çalışmaz. GitHub Pages'teki canlı site
+                   bu kaynağı kullanır.
+   Sunucu kaynağı  İsteğe bağlı server.js bilgisayarı okur, sayfa ona HTTP ile sorar. Ağdaki
+   (server)        başka bir cihazdan (telefon, TV) izlemek içindir.
 
+   Yollar: yerel kaynağın gerçek disk yolları yoktur. Açılan her klasör bir kimlik (id) alır
+   ve içindeki her şey "id/alt/klasör/dosya.mkv" biçiminde adreslenir.
+
+   Kalıcı veriler iki yerde tutulur:
+     - localStorage 'whistler.state': kütüphane kökleri, kaldığı yer kayıtları, ayarlar
+       (küçük, JSON'a çevrilebilir veriler; loadState / saveState),
+     - localStorage 'whistler.mode': yerel / sunucu kipi seçimi,
+     - IndexedDB 'whistler': küçük resimler, okunmuş etiketler, ayıklanmış altyazılar ve
+       klasör tanıtıcıları (büyük ya da JSON'a çevrilemeyen veriler).               */
+
+// Kaynak modülü: iki kaynağı da üreten fabrika fonksiyonlarını içerir
 const Source = (() => {
+  // IndexedDB veritabanının adı, sürümü ve nesne depoları (store)
   const DATABASE_NAME = 'whistler';
   const DATABASE_VERSION = 2;
   const STORE_NAMES = ['thumbs', 'handles', 'tags', 'subs'];
+  // localStorage anahtarları
   const STATE_KEY = 'whistler.state';
   const MODE_KEY = 'whistler.mode';
+  // Sunucunun çalışıp çalışmadığını sorarken en çok bu kadar beklenir (ms)
   const SERVER_PROBE_TIMEOUT_MS = 1500;
 
-  /** Folders that are never worth scanning. */
+  /**
+   * Taranmaya hiç değmeyecek klasörler: gizli klasörler (. ile başlayan), sistem klasörleri
+   * ($ ile başlayan, Windows, Program Files, AppData, Geri Dönüşüm Kutusu), node_modules.
+   */
   const SKIPPED_FOLDERS =
     /^(\.|\$|node_modules$|System Volume Information$|Windows$|Program Files|AppData$|\$RECYCLE)/i;
 
   // ---------------------------------------------------------------- IndexedDB
-  // Thumbnails, read tags, extracted subtitles and folder handles are kept here. Every
-  // function resolves with "nothing" instead of failing: the caches are optional.
+  // Küçük resimler, okunmuş etiketler, ayıklanmış altyazılar ve klasör tanıtıcıları burada
+  // tutulur. Her fonksiyon hata vermek yerine "hiçbir şey" (null / boş liste) ile sonuçlanır:
+  // bu önbellekler isteğe bağlıdır; tarayıcı IndexedDB'yi engellese de uygulama çalışır.
 
+  // Veritabanı bir kez açılır; sonraki çağrılar aynı Promise'i kullanır
   let databasePromise = null;
 
-  /** @returns {Promise<IDBDatabase|null>} the database, or null when the browser refuses one */
+  /**
+   * Veritabanını açar (gerekirse oluşturur).
+   * @returns {Promise<IDBDatabase|null>} veritabanı; tarayıcı izin vermezse null
+   */
   function openDatabase() {
     if (!databasePromise) {
       databasePromise = new Promise((resolve) => {
         const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION);
+        // Veritabanı ilk kez oluşturuluyor ya da sürümü yükseldi: eksik depoları ekle
         request.onupgradeneeded = () => {
           for (const storeName of STORE_NAMES) {
             if (!request.result.objectStoreNames.contains(storeName))
@@ -48,7 +72,12 @@ const Source = (() => {
     return databasePromise;
   }
 
-  /** Runs one write (put or delete) and resolves when the transaction is over. */
+  /**
+   * Bir yazma işlemi (put ya da delete) çalıştırır; işlem (transaction) bitince sonuçlanır.
+   * @param {string} storeName depo adı
+   * @param {(store: IDBObjectStore) => void} write depoya yazan fonksiyon
+   * @returns {Promise<void>} işlem bitince (başarılı ya da başarısız) tamamlanır
+   */
   async function writeToStore(storeName, write) {
     const db = await openDatabase();
     if (!db) return;
@@ -65,8 +94,14 @@ const Source = (() => {
     });
   }
 
+  // Küçük, Promise tabanlı bir IndexedDB sarmalayıcısı (IndexedDB'nin kendisi olay tabanlıdır)
   const database = {
-    /** @returns {Promise<*>} the stored value, or null */
+    /**
+     * Bir değeri anahtarıyla okur.
+     * @param {string} storeName depo adı
+     * @param {*} key anahtar
+     * @returns {Promise<*>} saklanan değer; yoksa null
+     */
     async get(storeName, key) {
       const db = await openDatabase();
       if (!db) return null;
@@ -76,13 +111,20 @@ const Source = (() => {
         request.onerror = () => resolve(null);
       });
     },
+    // Bir değeri yazar (varsa üzerine yazar)
     put(storeName, key, value) {
       return writeToStore(storeName, (store) => store.put(value, key));
     },
+    // Bir değeri siler
     remove(storeName, key) {
       return writeToStore(storeName, (store) => store.delete(key));
     },
-    /** @returns {Promise<Array<{ key: *, value: * }>>} everything in a store */
+    /**
+     * Bir depodaki her şeyi okur. İmleç (cursor) kayıtları tek tek dolaşır; her kayıttan
+     * sonra cursor.continue() bir sonrakini ister, kayıt kalmayınca cursor null olur.
+     * @param {string} storeName depo adı
+     * @returns {Promise<Array<{ key: *, value: * }>>} bütün kayıtlar
+     */
     async all(storeName) {
       const db = await openDatabase();
       if (!db) return [];
@@ -103,14 +145,22 @@ const Source = (() => {
     },
   };
 
-  /** Frame thumbnails are cached the same way by both sources. */
+  /** Video küçük resimleri iki kaynakta da aynı biçimde önbelleğe alınır ('thumbs' deposu). */
   const thumbCache = {
     get: (key) => database.get('thumbs', key),
     put: (key, value) => database.put('thumbs', key, value),
   };
 
-  // ---------------------------------------------------------------- shared by both sources
+  // ---------------------------------------------------------------- iki kaynağın ortak kodu
 
+  /**
+   * Boş (ilk ziyaret) durum nesnesi. localStorage'daki 'whistler.state' anahtarının
+   * JSON yapısı budur:
+   *   roots:    her kütüphanenin klasör yolları ({ videos: [], music: [], pictures: [] }),
+   *   resume:   video yolu -> { t: kalınan saniye, done: izlendi mi },
+   *   settings: ayar adı -> değer (yalnızca varsayılandan farklı olanlar).
+   * Her çağrıda yeni bir nesne döner (paylaşılan bir nesne yanlışlıkla değişmesin).
+   */
   const createEmptyState = () => ({
     roots: { videos: [], music: [], pictures: [] },
     resume: {},
@@ -118,9 +168,15 @@ const Source = (() => {
   });
 
   /**
-   * Applies a change to the saved state.
-   * @param {object} state
+   * Kayıtlı duruma bir değişiklik (yama / patch) uygular. Tek fonksiyon bütün CRUD
+   * işlemlerini karşılar:
+   *   roots:       kök listesinin tamamı yenisiyle değiştirilir (ekleme ve silme),
+   *   settings:    verilen ayarlar mevcutların üzerine yazılır (güncelleme),
+   *   resume:      verilen kaldığı yer kayıtları eklenir / güncellenir,
+   *   clearResume: verilen yolun kaydı silinir (delete işleci).
+   * @param {object} state değiştirilecek durum nesnesi
    * @param {{ roots?: object, settings?: object, resume?: object, clearResume?: string }} patch
+   *   uygulanacak değişiklik
    */
   function applyStatePatch(state, patch) {
     if (patch.roots) state.roots = patch.roots;
@@ -129,15 +185,24 @@ const Source = (() => {
     if (patch.clearResume) delete state.resume[patch.clearResume];
   }
 
-  /** Picks the subtitle tracks, audio tracks and chapters out of what the Matroska parser read. */
+  /**
+   * Matroska (MKV) çözümleyicisinin okuduklarından altyazı parçalarını, ses parçalarını ve
+   * bölümleri ayıklayıp oynatıcının beklediği biçime getirir.
+   * @param {object} matroskaInfo parsers.js'in döndürdüğü { tracks, chapters }
+   * @returns {{pictureSubtitleCount: number, subs: object[], audio: object[],
+   *   chapters: object[]}} oynatıcı için parça bilgisi
+   */
   function describeMatroskaTracks(matroskaInfo) {
+    // Matroska standardındaki parça türü numaraları
     const TRACK_TYPE_AUDIO = 2;
     const TRACK_TYPE_SUBTITLE = 17;
     const isSubtitle = (track) => track.type === TRACK_TYPE_SUBTITLE;
+    // Metin altyazıların codec kimlikleri: S_TEXT/UTF8 (SRT), S_TEXT/ASS, S_TEXT/SSA
     const isTextSubtitle = (track) =>
       isSubtitle(track) && /S_TEXT\/(UTF8|ASS|SSA)/i.test(track.codec);
     return {
-      // subtitles stored as pictures (Blu-ray PGS, DVD VobSub) cannot be shown by a browser
+      // Resim olarak saklanan altyazılar (Blu-ray PGS, DVD VobSub) tarayıcıda gösterilemez;
+      // yalnızca sayıları menüde açıklama için tutulur
       pictureSubtitleCount: matroskaInfo.tracks.filter(
         (track) => isSubtitle(track) && !isTextSubtitle(track),
       ).length,
@@ -157,65 +222,84 @@ const Source = (() => {
           lang: track.lang,
           name: track.name,
           default: track.default,
+          // "A_AAC" -> "AAC": codec kimliğinin baştaki "A_" (audio) öneki atılır
           codec: track.codec.replace(/^A_/, ''),
         })),
       chapters: matroskaInfo.chapters,
     };
   }
 
-  // ---------------------------------------------------------------- local source
+  // ---------------------------------------------------------------- yerel kaynak (local)
 
+  /**
+   * Yerel kaynağı oluşturur: klasörleri tarayıcının içinden okuyan kaynak.
+   * @returns {object} kaynak nesnesi (sunucu kaynağıyla aynı fonksiyonlara sahip)
+   */
   function createLocalSource() {
     const source = { local: true, state: createEmptyState(), needsReconnect: false, thumbCache };
-    const folders = new Map(); // folder id -> { id, name, handle }; handle is missing when the browser forgot it
-    const directoryCache = new Map(); // path -> directory handle
-    const recordCache = new Map(); // path -> file record
-    const coverByFolder = new Map(); // folder path -> the record of its cover.jpg
-    const objectUrls = new Map(); // file path -> blob: URL
-    const coverUrls = new Map(); // file path -> blob: URL of its embedded cover
+    // klasör kimliği -> { id, name, handle }; tarayıcı tanıtıcıyı unuttuysa handle yoktur
+    const folders = new Map();
+    const directoryCache = new Map(); // yol -> klasör tanıtıcısı (tekrar tekrar aranmasın)
+    const recordCache = new Map(); // yol -> dosya kaydı
+    const coverByFolder = new Map(); // klasör yolu -> o klasördeki kapak resminin kaydı
+    const objectUrls = new Map(); // dosya yolu -> blob: adresi
+    const coverUrls = new Map(); // dosya yolu -> gömülü kapak resminin blob: adresi
 
+    // Yol yardımcıları: "id/alt/klasör" <-> ["id", "alt", "klasör"]
     const splitPath = (path) => path.split('/').filter(Boolean);
     const joinPath = (...parts) => parts.filter(Boolean).join('/');
+    // Yolun ilk parçası, açılan klasörün kimliğidir
     const folderIdOf = (path) => splitPath(path)[0];
+    // Doğal sıralama: numeric: true ile "2" < "10"; sensitivity: 'base' harf duyarsız
     const naturalPathOrder = (first, second) =>
       first.path.localeCompare(second.path, undefined, { numeric: true, sensitivity: 'base' });
 
-    // ------------------------------------------------ saved state
+    // ------------------------------------------------ kayıtlı durum (localStorage)
 
-    /** @returns {Promise<boolean>} whether the page may read a folder right now */
+    /**
+     * Sayfa bir klasörü şu anda okuyabilir mi? Tarayıcı yeniden açıldığında izinler düşer;
+     * kullanıcı yeniden onaylayana kadar 'prompt' döner.
+     * @param {object} folder klasör kaydı
+     * @returns {Promise<boolean>} okuma izni varsa true
+     */
     async function hasReadPermission(folder) {
-      if (!folder.handle) return false; // the browser could not keep this one
+      if (!folder.handle) return false; // tarayıcı bu tanıtıcıyı saklayamadı
       try {
         return (await folder.handle.queryPermission({ mode: 'read' })) === 'granted';
       } catch {
-        return false; // the folder was moved or deleted
+        return false; // klasör taşınmış ya da silinmiş
       }
     }
 
     /**
-     * Reads what was saved on earlier visits. localStorage keeps one JSON text under
-     * 'whistler.state': { roots: { videos, music, pictures }, resume: { path: { t, done } },
-     * settings: { name: value } }. The folder handles themselves cannot be turned into JSON,
-     * so they live in IndexedDB ('handles' store) and are matched to the roots by folder id.
+     * Önceki ziyaretlerde kaydedilenleri okur (CRUD: Read). localStorage, 'whistler.state'
+     * anahtarı altında tek bir JSON metni tutar:
+     *   { roots: { videos, music, pictures }, resume: { yol: { t, done } },
+     *     settings: { ad: değer } }
+     * Klasör tanıtıcılarının kendileri JSON'a çevrilemez; bu yüzden IndexedDB'de ('handles'
+     * deposu) dururlar ve köklerle klasör kimliği üzerinden eşleştirilirler.
+     * @returns {Promise<object>} yüklenen durum
      */
     source.loadState = async () => {
       try {
-        // getItem gives null on the very first visit (or after the user cleared the site's
-        // data); '{}' then stands in, and createEmptyState() fills in every missing part
+        // getItem ilk ziyarette (ya da site verileri silinince) null döner; o zaman '{}'
+        // kullanılır ve createEmptyState() eksik her parçayı doldurur
         const saved = JSON.parse(localStorage.getItem(STATE_KEY) || '{}');
         source.state = Object.assign(createEmptyState(), saved);
       } catch (error) {
-        // the text was not valid JSON (edited by hand, cut short): start clean, do not crash
+        // Metin geçerli JSON değil (elle değiştirilmiş, yarım kalmış): çökme, temiz başla
         reportProblem('Reading the saved state', error);
         source.state = createEmptyState();
       }
+      // Saklanan klasör tanıtıcılarını IndexedDB'den yükle
       for (const row of await database.all('handles')) folders.set(row.key, row.value);
-      // a library folder inside an opened folder that no longer exists is dropped
+      // Artık var olmayan bir açılmış klasörün içindeki kütüphane klasörü listeden çıkarılır
       for (const kind of Object.keys(source.state.roots)) {
         source.state.roots[kind] = source.state.roots[kind].filter((root) =>
           folders.has(folderIdOf(root)),
         );
       }
+      // İzni düşmüş klasör varsa başlat ekranı "yeniden bağlan" seçeneği gösterir
       source.needsReconnect = false;
       for (const folder of folders.values()) {
         if (!(await hasReadPermission(folder))) source.needsReconnect = true;
@@ -224,15 +308,18 @@ const Source = (() => {
     };
 
     /**
-     * Applies one change (add / update / delete) to the state in memory and writes the whole
-     * state back to localStorage at once.
-     * The callers (saveSettings / saveRoots / saveResumePoint in js/state.js, used by the
-     * screens) change the page in the same step, so the screen and the store stay in step.
+     * Bir değişikliği (ekleme / güncelleme / silme) bellekteki duruma uygular ve durumun
+     * tamamını tek seferde localStorage'a geri yazar (CRUD: Create, Update, Delete).
+     * Çağıranlar (js/state.js'teki saveSettings / saveRoots / saveResumePoint; onları da
+     * ekranlar kullanır) sayfayı aynı adımda günceller; böylece ekran ve depolama hep uyumlu.
+     * @param {object} patch uygulanacak değişiklik (bkz. applyStatePatch)
+     * @returns {Promise<object>} güncel durum
+     * @throws {Error} depolama dolu ya da engelli ise (asıl hata cause içinde)
      */
     source.saveState = async (patch) => {
       applyStatePatch(source.state, patch);
       try {
-        // setItem throws when the storage quota is full or the browser blocks storage
+        // Depolama kotası dolunca ya da tarayıcı depolamayı engellerse setItem hata fırlatır
         localStorage.setItem(STATE_KEY, JSON.stringify(source.state));
       } catch (error) {
         throw new Error('The browser storage is full or blocked', { cause: error });
@@ -240,16 +327,25 @@ const Source = (() => {
       return source.state;
     };
 
-    // ------------------------------------------------ opening folders
-    // Two ways in. Chrome and Edge: showDirectoryPicker, and the handle can be stored.
-    // Everyone else: a folder <input> or a dropped folder, which give a flat list of files
-    // that is turned into a tree with the same functions as a real handle.
+    // ------------------------------------------------ klasör açmak
+    // İki yol var. Chrome ve Edge: showDirectoryPicker; tanıtıcı (handle) saklanabilir.
+    // Diğer tarayıcılar: klasör seçen bir <input> ya da bırakılan bir klasör. Bunlar düz bir
+    // dosya listesi verir; liste, gerçek bir tanıtıcıyla aynı fonksiyonlara sahip bir ağaca
+    // dönüştürülür (createVirtualDirectory). Böylece kodun geri kalanı farkı bilmez.
 
+    // Tarayıcı klasörleri oturumlar arasında hatırlayabiliyor mu? (özellik denetimi)
     source.canRememberFolders = typeof window.showDirectoryPicker === 'function';
+    // En azından klasör seçen <input webkitdirectory> destekleniyor mu?
     source.isSupported = () =>
       source.canRememberFolders || 'webkitdirectory' in document.createElement('input');
 
-    /** A stand-in for a FileSystemDirectoryHandle, built from files the page already has. */
+    /**
+     * Sayfanın elindeki dosyalardan kurulan, FileSystemDirectoryHandle yerine geçen sanal
+     * bir klasör nesnesi. Gerçek tanıtıcının kullanılan fonksiyonlarını taklit eder:
+     * entries (async generator), getDirectoryHandle, queryPermission, isSameEntry ...
+     * @param {string} name klasörün adı
+     * @returns {object} sanal klasör
+     */
     function createVirtualDirectory(name) {
       return {
         kind: 'directory',
@@ -257,6 +353,8 @@ const Source = (() => {
         isVirtual: true,
         directories: new Map(),
         files: new Map(),
+        // async *: asenkron üreteç (generator); for await ile [ad, öğe] çiftleri dolaşılır.
+        // yield* önce alt klasörleri, sonra dosyaları tek tek verir
         async *entries() {
           yield* this.directories;
           yield* this.files;
@@ -266,6 +364,7 @@ const Source = (() => {
           if (!child) throw new Error('No such folder');
           return child;
         },
+        // Sanal klasör sayfanın elindeki dosyalardır; izin her zaman vardır
         async queryPermission() {
           return 'granted';
         },
@@ -279,9 +378,12 @@ const Source = (() => {
     }
 
     /**
-     * @param {string} rootName
-     * @param {Array<{ relativePath: string, file: File }>} entries paths relative to the root
-     * @returns {object} the root virtual directory
+     * Düz bir dosya listesinden sanal bir klasör ağacı kurar. Her dosyanın yolu parçalara
+     * bölünür; son parça dosya adıdır, öncekiler klasörlerdir. Eksik klasörler yol boyunca
+     * oluşturulur ve dosya en içteki klasöre konur.
+     * @param {string} rootName kök klasörün adı
+     * @param {Array<{ relativePath: string, file: File }>} entries köke göre göreli yollar
+     * @returns {object} kök sanal klasör
      */
     function buildVirtualTree(rootName, entries) {
       const root = createVirtualDirectory(rootName);
@@ -290,17 +392,24 @@ const Source = (() => {
         if (parts.length === 0) continue;
         const fileName = parts.pop();
         let directory = root;
+        // Yol boyunca in; olmayan klasörü oluştur
         for (const part of parts) {
           if (!directory.directories.has(part))
             directory.directories.set(part, createVirtualDirectory(part));
           directory = directory.directories.get(part);
         }
+        // Dosya, gerçek tanıtıcıdaki gibi getFile() ile File nesnesini veren bir kayıttır
         directory.files.set(fileName, { kind: 'file', name: fileName, getFile: async () => file });
       }
       return root;
     }
 
-    /** Builds a tree from a FileList; a folder input reports each file as "Root/sub/file". */
+    /**
+     * Bir FileList'ten ağaç kurar. Klasör seçen <input>, her dosyayı webkitRelativePath
+     * içinde "Kök/alt/dosya" diye bildirir; ilk parça kök klasörün adıdır ve atılır.
+     * @param {FileList} fileList seçilen ya da bırakılan dosyalar
+     * @returns {object|null} kök sanal klasör; dosya yoksa null
+     */
     function treeFromFileList(fileList) {
       const files = [...fileList];
       if (files.length === 0) return null;
@@ -314,15 +423,19 @@ const Source = (() => {
       return buildVirtualTree(rootName, entries);
     }
 
-    /** Asks for a folder with a hidden <input type="file" webkitdirectory>. */
+    /**
+     * Gizli bir <input type="file" webkitdirectory> ile klasör ister (Firefox, Safari).
+     * @returns {Promise<object|null>} sanal klasör ağacı; iptal edilirse null
+     */
     function pickWithFileInput() {
       return new Promise((resolve) => {
         const input = document.createElement('input');
         input.type = 'file';
-        input.webkitdirectory = true;
+        input.webkitdirectory = true; // tek tek dosya değil, klasör seçtirir
         input.multiple = true;
         input.hidden = true;
         document.body.appendChild(input);
+        // Promise yalnızca bir kez sonuçlanmalı (change, cancel ve focus üçü de gelebilir)
         let isSettled = false;
         const settle = (tree) => {
           if (isSettled) return;
@@ -332,7 +445,8 @@ const Source = (() => {
         };
         input.addEventListener('change', () => settle(treeFromFileList(input.files)));
         input.addEventListener('cancel', () => settle(null));
-        // browsers without a "cancel" event: the window gets focus back and nothing was chosen
+        // "cancel" olayı olmayan tarayıcılar: pencere odağı geri alır ve hiçbir şey
+        // seçilmemiştir. 1,5 saniye beklenir, çünkü "change" odaktan biraz sonra gelebilir
         window.addEventListener('focus', () => setTimeout(() => settle(null), 1500), {
           once: true,
         });
@@ -341,8 +455,9 @@ const Source = (() => {
     }
 
     /**
-     * Adds an opened folder to the list, unless the same folder is already there.
-     * @returns {Promise<{ path: string, name: string }>}
+     * Açılan bir klasörü listeye ekler; aynı klasör zaten listedeyse onu döndürür.
+     * @param {object} handle klasör tanıtıcısı ya da sanal klasör
+     * @returns {Promise<{ path: string, name: string }>} klasörün yolu (kimliği) ve adı
      */
     async function registerFolder(handle) {
       for (const folder of folders.values()) {
@@ -350,19 +465,27 @@ const Source = (() => {
           if (folder.handle && (await folder.handle.isSameEntry(handle)))
             return { path: folder.id, name: folder.name };
         } catch {
-          // a handle that has gone stale cannot be compared; treat it as a different folder
+          // Bayatlamış bir tanıtıcı karşılaştırılamaz; farklı bir klasör sayılır
         }
       }
+      // Benzersiz kimlik: "f" + zamanın 36 tabanında yazımı + 4 rastgele karakter
       const id = `f${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
       const folder = { id, name: handle.name, handle };
       folders.set(id, folder);
       directoryCache.clear();
-      // a real handle can be stored; a virtual tree cannot, so only a note that it existed is kept
+      // Gerçek tanıtıcı IndexedDB'de saklanabilir; sanal ağaç saklanamaz, bu yüzden onun
+      // yalnızca var olduğuna dair bir not (transient: true) tutulur
       const stored = handle.isVirtual ? { id, name: handle.name, transient: true } : folder;
       await database.put('handles', id, stored);
       return { path: id, name: handle.name };
     }
 
+    /**
+     * Kullanıcıdan bir klasör seçmesini ister; tarayıcıya göre klasör seçiciyi ya da
+     * klasör seçen <input>'u kullanır.
+     * @returns {Promise<{ path: string, name: string }|null>} klasör; iptal edilirse null
+     * @throws {Error} tarayıcıda hiçbir klasör erişimi yoksa
+     */
     source.pickFolder = async () => {
       if (!source.isSupported()) {
         throw new Error(
@@ -372,9 +495,10 @@ const Source = (() => {
       let handle = null;
       if (source.canRememberFolders) {
         try {
+          // Yalnızca okuma izni istenir: sayfa diske hiçbir zaman yazmaz
           handle = await window.showDirectoryPicker({ mode: 'read' });
         } catch {
-          return null; // the user closed the picker
+          return null; // kullanıcı seçiciyi kapattı
         }
       } else {
         handle = await pickWithFileInput();
@@ -383,16 +507,19 @@ const Source = (() => {
     };
 
     /**
-     * Opens what was dropped onto the page.
-     * @param {DataTransfer} dataTransfer
-     * @returns {Promise<Array<{ path: string, name: string }>>} the folders that were opened
+     * Sayfaya bırakılanları açar. Bırakılan klasörler kendi ağaçlarını, tek tek bırakılan
+     * dosyalar birlikte "Dropped files" adlı bir ağaç oluşturur.
+     * @param {DataTransfer} dataTransfer bırakma olayının veri nesnesi
+     * @returns {Promise<Array<{ path: string, name: string }>>} açılan klasörler
      */
     source.fromDrop = async (dataTransfer) => {
+      // webkitGetAsEntry: bırakılan öğeyi klasör / dosya girdisine çevirir (klasörlerin
+      // içine inebilmek için gereklidir)
       const droppedEntries = [...(dataTransfer.items || [])]
         .map((item) => (item.webkitGetAsEntry ? item.webkitGetAsEntry() : null))
         .filter(Boolean);
 
-      // a directory reader hands its entries over in batches until an empty one
+      // Klasör okuyucusu girdilerini parça parça verir; boş parça gelene kadar okunur
       const readDirectory = (directoryEntry) =>
         new Promise((resolve) => {
           const reader = directoryEntry.createReader();
@@ -412,9 +539,12 @@ const Source = (() => {
           };
           readBatch();
         });
+      // Bir dosya girdisini File nesnesine çevirir (geri çağırmalı API'yi Promise'e sarar)
       const fileOf = (fileEntry) =>
         new Promise((resolve) => fileEntry.file(resolve, () => resolve(null)));
 
+      // Bir klasörün bütün dosyalarını özyinelemeli (recursive) olarak toplar; prefix,
+      // köke göre göreli yolu taşır
       async function collectFiles(directoryEntry, prefix, entries) {
         for (const child of await readDirectory(directoryEntry)) {
           if (child.isDirectory) {
@@ -438,6 +568,7 @@ const Source = (() => {
           if (file) looseFiles.push({ relativePath: file.name, file });
         }
       }
+      // Girdi API'si olmayan tarayıcılar: yalnızca düz dosya listesi kullanılabilir
       if (droppedEntries.length === 0 && dataTransfer.files && dataTransfer.files.length > 0) {
         const tree = treeFromFileList(dataTransfer.files);
         if (tree) openedFolders.push(await registerFolder(tree));
@@ -447,17 +578,22 @@ const Source = (() => {
       return openedFolders;
     };
 
-    // ------------------------------------------------ reconnecting in a new session
+    // ------------------------------------------------ yeni oturumda yeniden bağlanmak
 
-    /** Chrome and Edge: asks for permission to read the remembered folders again. */
+    /**
+     * Chrome ve Edge: hatırlanan klasörleri yeniden okumak için izin ister. requestPermission
+     * yalnızca bir kullanıcı etkileşimi (tıklama, tuş) sırasında çağrılabilir.
+     * @returns {Promise<boolean>} bütün izinler verildiyse true
+     */
     source.reconnect = async () => {
       let allGranted = true;
       for (const folder of folders.values()) {
         if (!folder.handle) {
-          allGranted = false; // picked again one by one with reconnectMissing
+          allGranted = false; // reconnectMissing ile tek tek yeniden seçilir
           continue;
         }
         try {
+          // Önce sor (sessiz), izin yoksa iste (tarayıcı kullanıcıya bir onay kutusu gösterir)
           let permission = await folder.handle.queryPermission({ mode: 'read' });
           if (permission !== 'granted')
             permission = await folder.handle.requestPermission({ mode: 'read' });
@@ -471,13 +607,19 @@ const Source = (() => {
       return allGranted;
     };
 
-    /** @returns {string[]} the names of the folders the browser forgot */
+    /**
+     * Tarayıcının unuttuğu (tanıtıcısı olmayan) klasörlerin adları.
+     * @returns {string[]} klasör adları
+     */
     source.missingFolders = () =>
       [...folders.values()].filter((folder) => !folder.handle).map((folder) => folder.name);
 
     /**
-     * Firefox and Safari: asks for a forgotten folder again. It keeps its id, so the library
-     * folders and resume points that point into it still work.
+     * Firefox ve Safari: unutulan bir klasörü yeniden ister. Klasör kimliğini korur; böylece
+     * onun içini gösteren kütüphane klasörleri ve kaldığı yer kayıtları (localStorage'da
+     * "id/..." yollarıyla saklı) çalışmaya devam eder.
+     * @param {string} folderName yeniden istenen klasörün adı
+     * @returns {Promise<boolean>} klasör yeniden açıldıysa true
      */
     source.reconnectMissing = async (folderName) => {
       const folder = [...folders.values()].find(
@@ -493,6 +635,12 @@ const Source = (() => {
       return true;
     };
 
+    /**
+     * Bir klasörü unutur (CRUD: Delete): tanıtıcıyı IndexedDB'den siler, o klasörün içini
+     * gösteren bütün kütüphane köklerini listeden çıkarır ve durumu localStorage'a yazar
+     * (saveState({}) boş bir yamayla yalnızca mevcut durumu kaydeder).
+     * @param {string} folderId klasörün kimliği
+     */
     source.forgetFolder = async (folderId) => {
       folders.delete(folderId);
       await database.remove('handles', folderId);
@@ -504,7 +652,12 @@ const Source = (() => {
       await source.saveState({});
     };
 
-    /** "f8k2x/Shows/Season 1" -> "My Folder › Shows › Season 1". */
+    /**
+     * İç yolu kullanıcının okuyabileceği biçime çevirir:
+     * "f8k2x/Shows/Season 1" -> "My Folder › Shows › Season 1" (kimlik yerine klasör adı).
+     * @param {string} path iç yol
+     * @returns {string} gösterim yolu
+     */
     source.rootLabel = (path) => {
       const parts = splitPath(path);
       const folder = folders.get(parts[0]);
@@ -513,8 +666,15 @@ const Source = (() => {
     };
     source.displayPath = source.rootLabel;
 
-    // ------------------------------------------------ reading folders
+    // ------------------------------------------------ klasörleri okumak
 
+    /**
+     * Bir iç yolun klasör tanıtıcısını bulur: açılan klasörün tanıtıcısından başlayıp yol
+     * parçaları boyunca getDirectoryHandle ile iner. Sonuç önbelleğe alınır.
+     * @param {string} path iç yol ("id/alt/klasör")
+     * @returns {Promise<object>} klasör tanıtıcısı
+     * @throws {Error} klasör artık erişilebilir değilse
+     */
     async function directoryHandleFor(path) {
       if (directoryCache.has(path)) return directoryCache.get(path);
       const parts = splitPath(path);
@@ -526,7 +686,15 @@ const Source = (() => {
       return directory;
     }
 
-    /** Makes the record the screens work with: name, path, kind, size, date and the File itself. */
+    /**
+     * Ekranların kullandığı dosya kaydını oluşturur: ad, yol, tür, boyut, tarih ve File
+     * nesnesinin kendisi. Klasör kapağı adındaki resimler (ör. cover.jpg) klasörün kapağı
+     * olarak not edilir (albümler için).
+     * @param {string} folderPath dosyanın bulunduğu klasörün yolu
+     * @param {string} name dosya adı
+     * @param {object} fileHandle dosya tanıtıcısı
+     * @returns {Promise<object>} dosya kaydı
+     */
     async function createFileRecord(folderPath, name, fileHandle) {
       const file = await fileHandle.getFile();
       const record = {
@@ -545,11 +713,19 @@ const Source = (() => {
       return record;
     }
 
-    /** Lists one folder: subfolders and media files, no hidden or system entries. */
+    /**
+     * Tek bir klasörü listeler: alt klasörler ve medya dosyaları; gizli ve sistem girdileri
+     * yok. My Computer'daki klasör tarayıcısı kullanır.
+     * @param {string} path klasörün iç yolu
+     * @returns {Promise<{path: string, name: string, parent: string|null, entries: object[]}>}
+     *   klasörün adı, üst klasörü ve girdileri
+     */
     source.listFolder = async (path) => {
       const directory = await directoryHandleFor(path);
       const entries = [];
+      // for await: entries() asenkron bir üreteçtir, her adımda [ad, girdi] verir
       for await (const [name, entry] of directory.entries()) {
+        // $ ya da . ile başlayan adlar sistem / gizli girdilerdir
         if (/^(\$|\.)/.test(name)) continue;
         if (entry.kind === 'directory') {
           const childPath = joinPath(path, name);
@@ -558,14 +734,17 @@ const Source = (() => {
           continue;
         }
         const kind = Parsers.kindOf(name);
-        if (kind === 'file') continue; // not a media file
+        if (kind === 'file') continue; // medya dosyası değil
         try {
           const record = await createFileRecord(path, name, entry);
-          if (kind !== 'subs') entries.push(record); // subtitle files are remembered, not listed
+          // Altyazı dosyaları listelenmez, yalnızca hatırlanır (video açılınca bulunsunlar)
+          if (kind !== 'subs') entries.push(record);
         } catch (error) {
           reportProblem(`Reading ${name}`, error);
         }
       }
+      // Klasörün adı: alt klasörse yolun son parçası, kökse açılan klasörün adı.
+      // Üst klasör: kökün üstü yoktur (null)
       const parts = splitPath(path);
       const openedFolder = folders.get(parts[0]);
       const name =
@@ -575,17 +754,21 @@ const Source = (() => {
     };
 
     /**
-     * Walks a folder and everything under it.
-     * @param {string} rootPath
-     * @param {string[]} kinds the kinds of file to return
-     * @param {{ budgetMs?: number }} [options] how long the walk may take
-     * @returns {Promise<object[]>} file records sorted by path
+     * Bir klasörü ve altındaki her şeyi dolaşır (genişlik öncelikli arama: bekleyen klasörler
+     * bir kuyrukta tutulur, shift ile baştan alınır, alt klasörler sona eklenir). Çok büyük
+     * diskler sayfayı kilitlemesin diye üç sınır vardır: en çok 40 000 dosya, en çok 8 kat
+     * derinlik ve bir zaman bütçesi (varsayılan 60 saniye).
+     * @param {string} rootPath taranacak klasör
+     * @param {string[]} kinds döndürülecek dosya türleri ('video', 'audio', 'image')
+     * @param {{ budgetMs?: number }} [options] dolaşmanın sürebileceği en uzun süre
+     * @returns {Promise<object[]>} yola göre sıralı dosya kayıtları
      */
     source.scanFolder = async (rootPath, kinds, options = {}) => {
       const MAX_FILES = 40000;
       const MAX_DEPTH = 8;
       const deadline = Date.now() + (options.budgetMs || 60000);
-      // subtitle files and cover pictures are recorded on the way, for the videos and albums next to them
+      // Altyazı dosyaları ve kapak resimleri yol üstünde kaydedilir: yanlarındaki videolar
+      // ve albümler için (ama sonuç listesine konmazlar)
       const recordedKinds = new Set([...kinds, 'subs']);
       const files = [];
       const pending = [{ path: rootPath, depth: 0 }];
@@ -596,7 +779,7 @@ const Source = (() => {
         try {
           directory = await directoryHandleFor(path);
         } catch {
-          continue; // this branch is gone; the rest may still be readable
+          continue; // bu dal artık yok; geri kalanı yine de okunabilir
         }
         try {
           for await (const [name, entry] of directory.entries()) {
@@ -617,30 +800,35 @@ const Source = (() => {
               record.root = rootPath;
               if (kinds.includes(kind)) files.push(record);
             } catch {
-              // one unreadable file does not stop the scan
+              // Okunamayan tek bir dosya taramayı durdurmaz
             }
           }
         } catch (error) {
-          reportProblem(`Scanning ${path}`, error); // permission lost or folder removed part-way
+          // Tarama sırasında izin düştü ya da klasör silindi
+          reportProblem(`Scanning ${path}`, error);
         }
       }
       return files.sort(naturalPathOrder);
     };
 
     /**
-     * Looks through a folder for where its media lies, by file name only (no file is opened,
-     * so it is quick). For each kind it lists the subfolders directly inside the folder that
-     * hold some, with '' standing for the folder itself. Pictures that lie next to music or
-     * videos are covers and posters, not a photo collection, so they are not counted.
-     * @param {string} rootPath
-     * @param {{ budgetMs?: number }} [options] how long the look may take
-     * @returns {Promise<{ video: string[], audio: string[], image: string[] }>}
+     * Bir klasörde medyanın nerede durduğuna bakar; yalnızca dosya adlarıyla (hiçbir dosya
+     * açılmaz, bu yüzden hızlıdır). Her tür için, klasörün hemen içindeki, o türden dosya
+     * barındıran alt klasörleri listeler; '' klasörün kendisi demektir. Müzik ya da videoların
+     * yanında duran resimler kapak ve afiştir, fotoğraf koleksiyonu değil; sayılmazlar.
+     * library.js'teki addFolderToLibraries bu sonuçla klasörü kütüphanelere dağıtır.
+     * @param {string} rootPath bakılacak klasör
+     * @param {{ budgetMs?: number }} [options] bakmanın sürebileceği en uzun süre
+     * @returns {Promise<{ video: string[], audio: string[], image: string[] }>} türe göre
+     *   alt klasör adları
      */
     source.findMediaFolders = async (rootPath, options = {}) => {
       const MAX_DEPTH = 8;
       const deadline = Date.now() + (options.budgetMs || 5000);
+      // Set: aynı alt klasör bir kez sayılır
       const found = { video: new Set(), audio: new Set(), image: new Set() };
-      // topFolder: the subfolder of rootPath this branch is in ('' for rootPath itself)
+      // topFolder: bu dalın içinde bulunduğu, rootPath'in doğrudan alt klasörü
+      // (rootPath'in kendisi için '')
       const pending = [{ path: rootPath, depth: 0, topFolder: '' }];
 
       while (pending.length > 0 && Date.now() < deadline) {
@@ -667,16 +855,23 @@ const Source = (() => {
             }
           }
         } catch (error) {
-          reportProblem(`Looking through ${path}`, error); // one unreadable folder: keep going
+          reportProblem(`Looking through ${path}`, error); // okunamayan klasör: devam et
         }
+        // Resimler yalnızca yanlarında müzik / video yoksa fotoğraf sayılır
         if (hasPictures && !hasOtherMedia) found.image.add(topFolder);
       }
       return { video: [...found.video], audio: [...found.audio], image: [...found.image] };
     };
 
-    // ------------------------------------------------ files
+    // ------------------------------------------------ dosyalar
 
-    /** @returns {string} a blob: URL a <video>, <audio> or <img> can play; made once per file */
+    /**
+     * Bir dosya için <video>, <audio> ya da <img> öğesinin oynatabileceği bir blob: adresi
+     * verir. Adres dosya başına bir kez oluşturulur ve saklanır (URL.createObjectURL her
+     * çağrıda yeni bir adres ve bellek kaydı üretirdi).
+     * @param {object|string} fileOrPath dosya kaydı ya da yolu
+     * @returns {string} blob: adresi; dosya bilinmiyorsa boş metin
+     */
     source.urlFor = (fileOrPath) => {
       const record = typeof fileOrPath === 'string' ? recordCache.get(fileOrPath) : fileOrPath;
       if (!record || !record.file) return '';
@@ -685,17 +880,23 @@ const Source = (() => {
       return objectUrls.get(record.path);
     };
 
-    /** A byte reader over a File, for the parsers. */
+    /**
+     * Çözümleyiciler (parsers.js) için bir File üzerinde bayt okuyucu. Dosyanın tamamı
+     * belleğe alınmaz: file.slice ile yalnızca istenen aralık okunur (gigabaytlık videolarda
+     * önemlidir).
+     */
     const readerFor = (file) =>
       new Parsers.Reader(async (position, length) => {
         return new Uint8Array(await file.slice(position, position + length).arrayBuffer());
       }, file.size);
 
     /**
-     * Reads the tags of every file that has none yet, four files at a time, and stores them
-     * on the record as file.tags.
-     * @param {object[]} files
-     * @param {(done: number, total: number) => void} [onProgress]
+     * Henüz etiketi olmayan her dosyanın etiketlerini, aynı anda dört dosya olacak biçimde
+     * okur ve kayda file.tags olarak yazar. Okunan etiketler IndexedDB'de ('tags' deposu)
+     * saklanır; anahtar yol + boyut + tarih olduğundan dosya değişince yeniden okunur.
+     * @param {object[]} files dosya kayıtları
+     * @param {(done: number, total: number) => void} [onProgress] ilerleme bildirimi
+     * @returns {Promise<object[]>} aynı dosyalar, etiketleriyle
      */
     source.loadTags = async (files, onProgress) => {
       const WORKER_COUNT = 4;
@@ -703,11 +904,15 @@ const Source = (() => {
       let nextIndex = 0;
       let doneCount = 0;
 
+      // Dört "işçi" aynı listeden sırayla dosya alır (nextIndex++ paylaşılan sayaçtır).
+      // JavaScript tek iş parçacıklıdır; işçiler await noktalarında sırayla çalışır, böylece
+      // bir dosyanın okunmasını beklerken diğerlerininki ilerler
       async function worker() {
         while (nextIndex < untagged.length) {
           const file = untagged[nextIndex++];
           const cacheKey = `${file.path}|${file.size}|${file.mtime}`;
           let tags = await database.get('tags', cacheKey);
+          // Önbellekte yoksa dosyadan oku; okunamazsa boş etiket (bir daha denenmesin)
           if (!tags) {
             try {
               tags = await Parsers.readTags(readerFor(file.file), file.name, false);
@@ -718,20 +923,29 @@ const Source = (() => {
             await database.put('tags', cacheKey, tags);
           }
           file.tags = { ...tags };
+          // Gömülü kapak yoksa klasördeki kapak resmi kullanılır
           if (!file.tags.cover && coverByFolder.has(file.dir)) {
             file.tags.folderCover = coverByFolder.get(file.dir).path;
           }
           doneCount++;
+          // İlerleme her 25 dosyada bir ve sonda bildirilir (her dosyada DOM'a yazmak yavaş)
           if (onProgress && (doneCount % 25 === 0 || doneCount === untagged.length)) {
             onProgress(doneCount, untagged.length);
           }
         }
       }
+      // Dört işçiyi başlat ve hepsinin bitmesini bekle
       await Promise.all(Array.from({ length: WORKER_COUNT }, worker));
       return files;
     };
 
-    /** @returns {Promise<string|null>} a URL for the cover embedded in a file or lying next to it */
+    /**
+     * Bir dosyanın kapak resmi için adres verir: dosyaya gömülü kapak, yoksa klasördeki
+     * kapak resmi. Gömülü kapak için dosya yeniden okunur (bu kez resim verisiyle birlikte,
+     * üçüncü parametre true) ve resimden bir blob: adresi oluşturulur.
+     * @param {object} record dosya kaydı (etiketleri okunmuş)
+     * @returns {Promise<string|null>} kapak adresi; kapak yoksa null
+     */
     source.coverUrl = async (record) => {
       if (!record || !record.tags) return null;
       if (record.tags.cover) {
@@ -751,9 +965,11 @@ const Source = (() => {
     };
 
     /**
-     * The subtitle files next to a video: "Film.srt", "Film.tr.srt", "Film.en.ass"… The name
-     * must continue with a dot, so "Show - 1.mkv" does not take "Show - 10.srt".
-     * @returns {object[]} file records, the plainest name first
+     * Bir videonun yanındaki altyazı dosyaları: "Film.srt", "Film.tr.srt", "Film.en.ass"…
+     * Ad, video adından sonra bir noktayla devam etmelidir; böylece "Show - 1.mkv",
+     * "Show - 10.srt" dosyasını kendisininki sanmaz. En sade ad (en kısa) önce gelir.
+     * @param {object} videoRecord video dosyası kaydı
+     * @returns {object[]} altyazı dosyası kayıtları
      */
     function findSidecars(videoRecord) {
       const namePrefix = `${videoRecord.name.replace(/\.[^.]+$/, '').toLowerCase()}.`;
@@ -771,8 +987,11 @@ const Source = (() => {
     }
 
     /**
+     * Bir videonun altyazı parçalarını, ses parçalarını, bölümlerini ve yanındaki altyazı
+     * dosyalarını bulur. Parçalar yalnızca MKV / WebM dosyalarından okunur (Matroska).
+     * @param {object} record video dosyası kaydı
      * @returns {Promise<{ subs: object[], audio: object[], chapters: object[],
-     *   sidecars: Array<{ name: string }>, pictureSubtitleCount: number }>}
+     *   sidecars: Array<{ name: string }>, pictureSubtitleCount: number }>} parça bilgisi
      */
     source.loadTracks = async (record) => {
       const tracks = {
@@ -793,13 +1012,16 @@ const Source = (() => {
     };
 
     /**
-     * @param {object} record a video file record
-     * @param {number|string} choice a subtitle track number, or 'file:<name>' for a subtitle
-     *   file next to the video
-     * @returns {Promise<string|null>} a blob: URL of the subtitles as WebVTT
+     * Seçilen altyazıyı WebVTT'ye çevirip bir blob: adresi olarak verir.
+     * @param {object} record video dosyası kaydı
+     * @param {number|string} choice altyazı parçası numarası ya da videonun yanındaki bir
+     *   altyazı dosyası için 'file:<ad>'
+     * @param {Function} [onProgress] ayıklama ilerlemesi bildirimi
+     * @returns {Promise<string|null>} WebVTT altyazının blob: adresi; bulunamazsa null
      */
     source.subtitleUrl = async (record, choice, onProgress) => {
       let webVtt = null;
+      // Metin seçim: yandaki dosya; baytlarını oku, kodlamasını çöz, WebVTT'ye çevir
       if (typeof choice === 'string') {
         const sidecar = findSidecars(record).find(
           (candidate) => `file:${candidate.name}` === choice,
@@ -808,7 +1030,7 @@ const Source = (() => {
         const bytes = new Uint8Array(await sidecar.file.arrayBuffer());
         webVtt = Parsers.srtToVtt(Parsers.decodeSubtitleBytes(bytes));
       } else {
-        // pulling a track out of a large file takes a moment, so the result is kept
+        // Büyük bir dosyadan parça ayıklamak zaman alır; sonuç IndexedDB'de ('subs') saklanır
         const cacheKey = `${record.path}|${choice}|${record.size}|${record.mtime}`;
         webVtt = await database.get('subs', cacheKey);
         if (!webVtt) {
@@ -821,6 +1043,11 @@ const Source = (() => {
 
     // ------------------------------------------------ My Computer
 
+    /**
+     * My Computer ekranının yerleri: açılan her klasör bir kutucuk (tarayıcının unuttukları
+     * "yeniden seçilmeli" notuyla) ve sonda "Open a folder…" kutucuğu.
+     * @returns {Promise<{items: object[], status: string}>} kutucuklar ve durum satırı
+     */
     source.listComputer = async () => {
       const items = [...folders.values()].map((folder) => ({
         label: folder.name,
@@ -849,21 +1076,35 @@ const Source = (() => {
       return { items, status: `${countNote} · you can also drop a folder onto this page` };
     };
 
-    /** Kiyora's folders can only be read by the server. */
+    /** Kiyora'nın klasörlerini yalnızca sunucu okuyabilir; yerel kaynakta her zaman null. */
     source.loadKiyoraFolders = async () => null;
 
     return source;
   }
 
-  // ---------------------------------------------------------------- server source
+  // ---------------------------------------------------------------- sunucu kaynağı (server)
 
+  /**
+   * Sunucu kaynağını oluşturur: her şeyi server.js'e HTTP ile soran kaynak. Durum
+   * (whistler.state) bu kipte tarayıcıda değil, sunucunun diskinde bir JSON dosyasında tutulur.
+   * @returns {object} kaynak nesnesi (yerel kaynakla aynı fonksiyonlara sahip)
+   */
   function createServerSource() {
     const source = { local: false, state: createEmptyState(), needsReconnect: false, thumbCache };
+    // Dosya adresi: yol sorgu parametresi olarak, encodeURIComponent ile kodlanarak verilir
+    // (boşluk, Türkçe karakter, & gibi işaretler adresi bozmasın)
     const mediaUrl = (path) => `/media?path=${encodeURIComponent(path)}`;
+    // API adresi: /api/<yol>?<parametreler>; URLSearchParams parametreleri kodlar
     const apiUrl = (route, parameters) =>
       `/api/${route}${parameters ? `?${new URLSearchParams(parameters)}` : ''}`;
 
-    /** GET /api/<route>; throws with the server's message when the answer is an error. */
+    /**
+     * GET /api/<route> isteği gönderir ve JSON yanıtı döndürür.
+     * @param {string} route API yolu (ör. 'ls', 'scan')
+     * @param {object} [parameters] sorgu parametreleri
+     * @returns {Promise<*>} çözülmüş JSON
+     * @throws {Error} yanıt bir hataysa, sunucunun iletisiyle
+     */
     async function getJson(route, parameters) {
       const response = await fetch(apiUrl(route, parameters));
       if (!response.ok) {
@@ -873,7 +1114,12 @@ const Source = (() => {
       return response.json();
     }
 
-    /** POST /api/<route> with a JSON body. */
+    /**
+     * POST /api/<route> isteğini JSON gövdeyle gönderir.
+     * @param {string} route API yolu
+     * @param {object} body gövde (JSON.stringify ile metne çevrilir)
+     * @returns {Promise<*>} çözülmüş JSON yanıt
+     */
     async function postJson(route, body) {
       const response = await fetch(apiUrl(route), {
         method: 'POST',
@@ -884,6 +1130,8 @@ const Source = (() => {
       return response.json();
     }
 
+    // Durum sunucudan okunur; değişiklikler (yama) sunucuya gönderilir, o da kendi
+    // dosyasına uygular. Bellekteki kopya aynı yamayla güncellenir (ekran hemen değişsin)
     source.loadState = async () => {
       source.state = Object.assign(createEmptyState(), await getJson('state'));
       return source.state;
@@ -894,7 +1142,8 @@ const Source = (() => {
       return source.state;
     };
 
-    // the server reads the disk directly, so there is nothing to pick or reconnect
+    // Sunucu diski doğrudan okur; seçilecek ya da yeniden bağlanacak bir şey yoktur.
+    // Bu fonksiyonlar yalnızca iki kaynağın aynı arayüze sahip olması için vardır
     source.canRememberFolders = true;
     source.isSupported = () => true;
     source.reconnect = async () => true;
@@ -905,6 +1154,7 @@ const Source = (() => {
     source.rootLabel = (path) => path;
     source.displayPath = (path) => path;
 
+    // Klasör listeleme ve tarama sunucuda yapılır
     source.listFolder = (path) => getJson('ls', { path });
     source.scanFolder = async (rootPath, kinds) => {
       const result = await getJson('scan', { path: rootPath, kinds: kinds.join(',') });
@@ -914,7 +1164,13 @@ const Source = (() => {
     source.urlFor = (fileOrPath) =>
       mediaUrl(typeof fileOrPath === 'string' ? fileOrPath : fileOrPath.path);
 
-    /** Asks the server for the tags of the files that have none yet, a few hundred at a time. */
+    /**
+     * Etiketi olmayan dosyaların etiketlerini sunucudan, 300'lük gruplar hâlinde ister
+     * (binlerce dosya için binlerce istek yerine birkaç istek).
+     * @param {object[]} files dosya kayıtları
+     * @param {(done: number, total: number) => void} [onProgress] ilerleme bildirimi
+     * @returns {Promise<object[]>} aynı dosyalar, etiketleriyle
+     */
     source.loadTags = async (files, onProgress) => {
       const BATCH_SIZE = 300;
       const untagged = files.filter((file) => !file.tags);
@@ -932,6 +1188,7 @@ const Source = (() => {
       return files;
     };
 
+    // Kapak, parça bilgisi ve altyazılar sunucunun ilgili API yollarından gelir
     source.coverUrl = async (record) => {
       const hasCover = record && record.tags && (record.tags.cover || record.tags.folderCover);
       return hasCover ? apiUrl('cover', { path: record.path }) : null;
@@ -942,7 +1199,7 @@ const Source = (() => {
       return { subs: [], audio: [], chapters: [], sidecars: [], pictureSubtitleCount: 0 };
     };
     source.subtitleUrl = async (record, choice) => {
-      // 'file:<name>' is a subtitle file next to the video; a number is a track inside it
+      // 'file:<ad>' videonun yanındaki bir altyazı dosyasıdır; sayı ise içindeki bir parça
       const parameters =
         typeof choice === 'string'
           ? { path: record.path, file: choice.slice('file:'.length) }
@@ -952,6 +1209,12 @@ const Source = (() => {
       return response.ok ? url : null;
     };
 
+    /**
+     * Sunucu kipinde My Computer: sürücüler (doluluk yüzdesi rozetiyle), kullanıcının özel
+     * klasörleri (Videolar, Müzik, Resimler ...) ve varsa OneDrive.
+     * Promise.all iki isteği aynı anda gönderir ve ikisini birlikte bekler.
+     * @returns {Promise<{items: object[], status: string}>} kutucuklar ve durum satırı
+     */
     source.listComputer = async () => {
       const [drives, home] = await Promise.all([getJson('drives'), getJson('home')]);
       const items = drives.map((drive) => {
@@ -987,7 +1250,10 @@ const Source = (() => {
       return { items, status: `${home.user} on ${home.host}` };
     };
 
-    /** The library folders of the Kiyora desktop app, or null when it is not installed. */
+    /**
+     * Kiyora masaüstü uygulamasının kütüphane klasörleri.
+     * @returns {Promise<object|null>} klasörler; uygulama kurulu değilse null
+     */
     source.loadKiyoraFolders = async () => {
       try {
         return await getJson('kiyora');
@@ -999,16 +1265,19 @@ const Source = (() => {
     return source;
   }
 
-  // ---------------------------------------------------------------- choosing a source
+  // ---------------------------------------------------------------- kaynağı seçmek
 
   /**
-   * Asks for the page's own address again (HEAD, no body) and looks for the header server.js
-   * adds. A plain web host such as GitHub Pages answers 200 without it, so the check never
-   * leaves a failed request in the console; a page opened from disk is not checked at all.
-   * @returns {Promise<boolean>} whether this page is being served by server.js
+   * Sayfanın kendi adresini yeniden ister (HEAD: gövdesiz, yalnızca başlıklar) ve
+   * server.js'in eklediği "X-Whistler-Server: 1" başlığını arar. GitHub Pages gibi düz bir
+   * web sunucusu bu başlık olmadan 200 yanıtı verir; böylece denetim konsolda hiçbir zaman
+   * başarısız bir istek (kırmızı 404) bırakmaz. Diskten açılan sayfa hiç denetlenmez.
+   * @returns {Promise<boolean>} sayfayı server.js sunuyorsa true
    */
   async function isServerAvailable() {
-    if (!location.protocol.startsWith('http')) return false; // file:// has no server behind it
+    // file:// adresinin arkasında sunucu yoktur
+    if (!location.protocol.startsWith('http')) return false;
+    // AbortController: istek 1,5 saniyede yanıt vermezse iptal edilir (sayfa beklemesin)
     const abortController = new AbortController();
     const timeout = setTimeout(() => abortController.abort(), SERVER_PROBE_TIMEOUT_MS);
     try {
@@ -1019,15 +1288,18 @@ const Source = (() => {
       });
       return response.ok && response.headers.get('x-whistler-server') === '1';
     } catch {
-      return false; // opened from disk or from a plain web host: no server
+      return false; // ağ hatası ya da zaman aşımı: sunucu yok
     } finally {
+      // Her durumda zamanlayıcıyı temizle
       clearTimeout(timeout);
     }
   }
 
   /**
-   * Chooses the source: the server when the page comes from server.js, unless the user
-   * asked for browser folders in Settings; otherwise the local source.
+   * Kaynağı seçer: sayfa server.js'ten geliyorsa sunucu kaynağı (kullanıcı Ayarlar'da
+   * tarayıcı klasörlerini seçmediyse); aksi hâlde yerel kaynak. Kullanıcının seçimi
+   * localStorage'daki 'whistler.mode' anahtarından okunur.
+   * @returns {Promise<object>} seçilen kaynak
    */
   async function detect() {
     const prefersLocal = localStorage.getItem(MODE_KEY) === 'local';
@@ -1035,5 +1307,6 @@ const Source = (() => {
     return createLocalSource();
   }
 
+  // Dışarıya açılan arayüz
   return { detect, isServerAvailable };
 })();

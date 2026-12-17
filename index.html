@@ -12,7 +12,10 @@
     <meta name="theme-color" content="#143459" />
     <link rel="icon" href="assets/images/icon.svg" type="image/svg+xml" />
 
-    <!-- Styles: the base look (Media Center 2002), two alternative themes, then the small-screen layout -->
+    <!-- Stil dosyaları: temel görünüm (Media Center 2002), iki alternatif tema, ardından küçük
+         ekran düzeni. Hepsi her zaman yüklenir; hangi temanın geçerli olacağını <body>'nin
+         data-theme özniteliği belirler (tema kuralları body[data-theme='...'] ile sınırlıdır).
+         Hangi dosyanın kazanacağını yükleme sırası değil, CSS katmanları (@layer) belirler. -->
     <link rel="stylesheet" href="css/style.css" />
     <link rel="stylesheet" href="css/themes/whistler.css" />
     <link rel="stylesheet" href="css/themes/netflix.css" />
@@ -20,22 +23,26 @@
   </head>
 
   <body data-theme="2002">
-    <!-- Shown only when JavaScript is switched off -->
+    <!-- Yalnızca JavaScript kapalıyken görünür: uygulama tamamen JavaScript ile çalıştığı için
+         boş bir ekran yerine nedenini söyleyen bir not gösterilir -->
     <noscript>
       <p class="noscript-note">
         Whistler Media Center needs JavaScript to read your folders and play your files.
       </p>
     </noscript>
 
-    <!-- Backdrop: purely decorative, every theme paints it differently -->
+    <!-- Arka plan: tamamen süs; her tema farklı boyar (2002'de ışık perdesi, Whistler'da Bliss
+         tepesi, Netflix'te düz koyu gri). aria-hidden: ekran okuyucular bu öğeyi atlar -->
     <div id="backdrop" aria-hidden="true">
       <div class="backdrop-streaks"></div>
       <div class="backdrop-hill"></div>
     </div>
 
-    <!-- Stage: a 1024x768 canvas scaled to the window (fluid on phones and in the Netflix theme) -->
+    <!-- Sahne: pencereye göre ölçeklenen 1024x768 bir tuval (telefonlarda ve Netflix temasında
+         akışkan). Ölçeği js/navigation.js hesaplar ve --stage-scale değişkenine yazar -->
     <div id="stage">
-      <!-- Site header: the window title bar in the Whistler theme, the app bar on phones -->
+      <!-- Site başlığı: Whistler temasında pencerenin başlık çubuğu, telefonlarda uygulama
+           çubuğu (geri düğmesi, logo, ad); 2002 ve Netflix temalarında masaüstünde gizli -->
       <header id="site-header">
         <button type="button" id="back-button" class="header-button" aria-label="Back">
           <svg class="icon" aria-hidden="true"><use href="#icon-back"></use></svg>
@@ -64,13 +71,17 @@
         </button>
       </header>
 
-      <!-- Main content: the current screen is stamped here from the templates further down -->
+      <!-- Ana içerik: o anki ekran, aşağıdaki şablonlardan (<template>) kopyalanıp buraya
+           yerleştirilir. Ekran değişince içerik baştan kurulur (js/navigation.js) -->
       <main id="screen-host"></main>
     </div>
 
-    <!-- Site footer: the music controls that stay on screen while you browse -->
+    <!-- Site alt bilgisi: gezinirken ekranda kalan müzik denetimleri. Sahnenin dışındadır;
+         böylece ekran değişse de yerinde kalır ve sahne ile aynı oranda ölçeklenir -->
     <footer id="site-footer">
-      <!-- Transport pill: previous, next, play / pause, stop, volume -->
+      <!-- Oynatma hapı: önceki, sonraki, oynat / duraklat, durdur, kayıt (süs), sessiz, ses -/+.
+           role="toolbar": ekran okuyucular düğmeleri tek bir araç çubuğu olarak tanıtır.
+           Müzik çalmıyorken gizlidir (hidden) -->
       <div id="transport" role="toolbar" aria-label="Music controls" hidden>
         <span class="transport-label">CH</span>
         <button
@@ -150,7 +161,8 @@
         </button>
       </div>
 
-      <!-- Now-playing inset: the current song, shown on every screen except the now-playing one -->
+      <!-- Küçük "şimdi çalıyor" kutusu: çalan şarkı; şimdi çalıyor ekranı dışındaki her ekranda
+           görünür. Tıklanınca o ekrana gider. <aside>: ana içerikle ilgili ama ayrı bir bölüm -->
       <aside id="now-playing-inset" aria-label="Now playing" hidden>
         <figure class="inset-art">
           <img id="inset-cover" alt="" width="42" height="42" hidden />
@@ -162,17 +174,20 @@
         <canvas id="inset-spectrum" width="40" height="30"></canvas>
       </aside>
 
-      <!-- Desktop stamp of the Whistler theme -->
+      <!-- Whistler temasının masaüstü damgası (beta sürümlerinin sağ alt köşesindeki yazı);
+           diğer temalarda CSS ile gizli -->
       <p id="beta-mark">
         <strong>Whistler Media Center</strong><span>Evaluation copy. Build 2462</span>
       </p>
     </footer>
 
-    <!-- Video player: a full-screen layer above the stage -->
+    <!-- Video oynatıcı: sahnenin üstünde tam ekran bir katman. playsinline: iPhone'da video
+         kendi tam ekran oynatıcısına geçmeden sayfanın içinde oynar -->
     <section id="player" aria-label="Video player" hidden>
       <video id="video" playsinline></video>
 
-      <!-- On-screen display: buttons, title, progress bar, times -->
+      <!-- Ekran göstergesi (OSD): düğmeler, başlık, ilerleme çubuğu, süreler. Fare bir süre
+           kıpırdamazsa solar (js/video-player.js) -->
       <div id="osd">
         <div class="osd-buttons">
           <button type="button" id="osd-subtitles-button" title="Subtitles (S)">CC</button>
@@ -201,13 +216,14 @@
         </p>
       </div>
 
-      <!-- Options menu: subtitles, chapters, speed, picture -->
+      <!-- Seçenekler menüsü: altyazılar, bölümler, hız, görüntü. Satırları JavaScript
+           player-menu-item-template şablonundan üretir -->
       <nav id="player-menu" aria-label="Player options" hidden>
         <h2 id="player-menu-title" class="player-menu-title"></h2>
         <ul id="player-menu-list" class="player-menu-list"></ul>
       </nav>
 
-      <!-- Key legend (H) -->
+      <!-- Tuş açıklaması (H tuşuyla açılır / kapanır): bir tuş = bir tablo satırı -->
       <table id="key-legend" hidden>
         <caption>
           Player keys
@@ -263,7 +279,8 @@
       </table>
     </section>
 
-    <!-- Photo viewer and slide show: two stacked images that cross-fade -->
+    <!-- Fotoğraf görüntüleyici ve slayt gösterisi: üst üste iki resim, aralarında çapraz geçiş
+         (yeni resim görünmeyen katmana yüklenir, yüklenince öne gelir) -->
     <section id="photo-viewer" aria-label="Photo viewer" hidden>
       <figure class="photo-frame">
         <img id="photo-layer-a" class="photo-layer" alt="" />
@@ -278,7 +295,8 @@
       </button>
     </section>
 
-    <!-- Message box: questions and errors, answered with the arrow keys, Enter or a click -->
+    <!-- İleti kutusu: sorular ve hatalar; ok tuşları ve Enter ya da tıklamayla yanıtlanır.
+         Düğmelerini ve metnini js/ui.js her seferinde yeniden doldurur -->
     <div id="dialog-overlay" hidden>
       <section
         class="dialog-box"
@@ -293,10 +311,13 @@
       </section>
     </div>
 
-    <!-- Forms. The validation rules live in the attributes (required, min, max, minlength...);
-         js/forms.js reads them through the Constraint Validation API and shows the message under the field. -->
+    <!-- Formlar. Doğrulama kuralları özniteliklerde durur (required, min, max, minlength ...);
+         js/forms.js bunları tarayıcının Constraint Validation API'si ile okur ve iletiyi
+         alanın altında gösterir. novalidate, tarayıcının kendi baloncuk iletilerini kapatır;
+         iletiler uygulamanın kendi görünümüyle, alanın altında gösterilir. -->
     <div id="form-overlay" hidden>
-      <!-- Profile and preferences: opened from Settings › General -->
+      <!-- Profil ve tercihler: Ayarlar › General'dan açılır (görünen ad, slayt süresi, ses
+           düzeyi, altyazı dili, 24 saat biçimi) -->
       <form
         id="profile-form"
         class="dialog-box form-panel"
@@ -384,7 +405,7 @@
         </p>
       </form>
 
-      <!-- Search: filters the list on the current screen ("/" or the Search command) -->
+      <!-- Arama: o anki ekrandaki listeyi süzer ("/" tuşu ya da Search komutu ile açılır) -->
       <form
         id="search-form"
         class="dialog-box form-panel"
@@ -418,14 +439,19 @@
       </form>
     </div>
 
-    <!-- Short status messages -->
+    <!-- Kısa durum iletileri (bildirim / toast). role="status" + aria-live="polite": ekran
+         okuyucular yeni iletiyi, o an okuduklarını bölmeden seslendirir -->
     <p id="toast" role="status" aria-live="polite" hidden></p>
 
-    <!-- Music keeps playing while you browse, so its element lives outside the screens -->
+    <!-- Müzik gezinirken çalmaya devam eder; bu yüzden <audio> öğesi ekranların dışında durur
+         (ekranlar değişince silinip yeniden kurulur, bu öğe silinmez) -->
     <audio id="music-audio" preload="auto"></audio>
 
-    <!-- Icon sprite: one <symbol> per icon, drawn anywhere with <use href="#icon-...">.
-         The outline icons take their stroke from CSS, so every theme can recolour them. -->
+    <!-- Simge seti (sprite): her simge için bir <symbol>; herhangi bir yerde
+         <use href="#icon-..."> ile çizilir. Böylece her simge sayfada bir kez tanımlanır.
+         Çizgi simgeler çizgi rengini (stroke) CSS'ten alır; her tema onları yeniden
+         renklendirebilir. viewBox="0 0 24 24": simgeler 24x24 birimlik bir ızgarada çizilmiştir
+         ve her boyuta keskin ölçeklenir. -->
     <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <symbol id="icon-folder" viewBox="0 0 24 24">
         <path d="M3 6h6l2 2h10v11H3z" />
@@ -480,11 +506,15 @@
       <symbol id="icon-record" viewBox="0 0 12 12"><circle cx="6" cy="6" r="3.5" /></symbol>
     </svg>
 
-    <!-- ============================== Templates ==============================
-         The structure of every screen is written here once; JavaScript clones a template,
-         fills in the text and puts the copy into <main id="screen-host">. -->
+    <!-- ============================== Şablonlar ==============================
+         Her ekranın yapısı burada bir kez yazılır; JavaScript bir şablonu kopyalar
+         (cloneTemplate, js/utils.js), metinleri doldurur ve kopyayı <main id="screen-host">
+         içine koyar. <template> içeriği sayfa açılırken çizilmez ve çalıştırılmaz; yalnızca
+         kopyalanınca etkin olur. Böylece HTML yapısı JavaScript metinlerinin içine
+         gömülmez, burada okunabilir biçimde durur. -->
 
-    <!-- Start screen: clock, the five-entry start menu, status line -->
+    <!-- Başlangıç ekranı: saat, beş girdili başlangıç menüsü, durum satırı (Whistler temasında
+         ayrıca kullanıcı şeridi ve alt bilgi) -->
     <template id="start-screen-template">
       <section class="screen start-screen" aria-label="Start">
         <header class="screen-header">
@@ -512,7 +542,7 @@
       </section>
     </template>
 
-    <!-- One entry of the start menu -->
+    <!-- Başlangıç menüsünün bir girdisi (simge + ad) -->
     <template id="start-entry-template">
       <li class="slab start-entry">
         <span class="start-entry-icon"></span>
@@ -520,8 +550,10 @@
       </li>
     </template>
 
-    <!-- Browse screen: shared by My Videos, My Music, My Pictures, My Computer and Settings.
-         Commands on the left, tiles or rows on the right. -->
+    <!-- Gezinme ekranı: My Videos, My Music, My Pictures, My Computer ve Settings bunu ortak
+         kullanır. Solda komutlar (modlar), sağda karolar ya da satırlar. Her ekranın kendi
+         dosyası (js/screens/...) yalnızca hangi öğelerin gösterileceğini söyler; çizim
+         js/browse-screen.js'tedir. -->
     <template id="browse-screen-template">
       <section class="screen browse-screen">
         <header class="screen-header">
@@ -535,7 +567,8 @@
         <nav class="screen-nav" aria-label="Views and commands">
           <ul class="mode-list"></ul>
         </nav>
-        <!-- Only one of these three is shown at a time: tiles, a plain list, or a numbered list -->
+        <!-- Bu üçünden aynı anda yalnızca biri görünür: karolar, düz liste (<ul>) ya da
+             numaralı liste (<ol>, ör. albümdeki parça sırası) -->
         <section class="tile-grid" aria-label="Items" hidden></section>
         <ul class="row-list" hidden></ul>
         <ol class="row-list" hidden></ol>
@@ -557,7 +590,7 @@
       </section>
     </template>
 
-    <!-- One command in the left column; the dot shows an option that is switched on -->
+    <!-- Sol sütundaki bir komut; nokta açık olan seçeneği gösterir (ör. seçili sıralama) -->
     <template id="mode-template">
       <li class="slab mode-item">
         <span class="mode-label"></span>
@@ -565,7 +598,8 @@
       </li>
     </template>
 
-    <!-- One tile: a series, an album, a folder or a picture -->
+    <!-- Bir karo: bir dizi, bir albüm, bir klasör ya da bir resim. <figure> resim alanıdır
+         (kapak, mozaik ya da simge + rozet + ilerleme çubuğu) -->
     <template id="tile-template">
       <article class="tile">
         <figure class="tile-thumb">
@@ -586,7 +620,7 @@
       </article>
     </template>
 
-    <!-- One row: an episode, a song, a file or a setting -->
+    <!-- Bir satır: bir bölüm, bir şarkı, bir dosya ya da bir ayar -->
     <template id="row-template">
       <li class="slab row-item">
         <span class="row-mark"><span class="row-mark-dot" hidden></span></span>
@@ -602,7 +636,7 @@
       </li>
     </template>
 
-    <!-- Now playing: cover, title, spectrum, progress -->
+    <!-- Şimdi çalıyor: kapak, başlık, spektrum, ilerleme -->
     <template id="now-playing-template">
       <section class="screen now-playing-screen" aria-label="Now playing">
         <header class="screen-header">
@@ -635,7 +669,7 @@
       </section>
     </template>
 
-    <!-- One line of the player's options menu -->
+    <!-- Oynatıcının seçenekler menüsünde bir satır (ad, o anki değer, seçili noktası) -->
     <template id="player-menu-item-template">
       <li class="slab player-menu-item">
         <span class="player-menu-label"></span>
@@ -644,7 +678,7 @@
       </li>
     </template>
 
-    <!-- Settings › About Whistler -->
+    <!-- Ayarlar › About Whistler (uygulama hakkında bilgi ve tuş tablosu) -->
     <template id="about-template">
       <article class="about">
         <h2>Whistler Media Center</h2>
@@ -707,8 +741,11 @@
       </article>
     </template>
 
-    <!-- Scripts, in dependency order. Classic scripts rather than modules, so the page
-         also works when index.html is opened straight from disk (file://). -->
+    <!-- Betikler, bağımlılık sırasıyla: her dosya kendinden önce yüklenenlerin genel (global)
+         fonksiyonlarını kullanabilir (ör. her şey utils.js'i kullanır, main.js en son gelir
+         ve uygulamayı başlatır). Modül (type="module") yerine klasik betikler kullanılır;
+         böylece sayfa index.html doğrudan diskten açıldığında da (file://) çalışır. Tarayıcılar
+         file:// adresinden ES modüllerini güvenlik nedeniyle (CORS) yüklemez. -->
     <script src="js/utils.js"></script>
     <script src="js/parsers.js"></script>
     <script src="js/source.js"></script>

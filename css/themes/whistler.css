@@ -1,37 +1,60 @@
-/* Whistler Beta 2 theme (build 2462) — the Luna look as it stood in March 2001: bright blue
-   title bars, Explorer-style task panes on the left, white content on the right, Tahoma
-   everywhere except the bold Trebuchet caption, and the evaluation-copy stamp on the desktop.
-   Every rule is scoped to body[data-theme='whistler'], so the file does nothing in other themes. */
+/* =============================================================================================
+   Whistler Beta 2 teması (css/themes/whistler.css)
+   =============================================================================================
+   Windows Whistler Beta 2 (yapı 2462), yani Luna görünümünün Mart 2001'deki hâli: parlak
+   mavi başlık çubukları, solda Gezgin (Explorer) tarzı görev bölmeleri, sağda beyaz içerik,
+   kalın Trebuchet başlık yazısı dışında her yerde Tahoma ve masaüstünde değerlendirme
+   kopyası damgası ("Evaluation copy. Build 2462"). Uygulamanın adı da buradan gelir.
+
+   Her kural body[data-theme='whistler'] ile sınırlıdır; bu yüzden dosya diğer temalarda
+   hiçbir şey yapmaz. Tema, body'nin data-theme özniteliği değişince (Ayarlar > Theme)
+   sayfa yeniden yüklenmeden anında uygulanır. Kurallar "themes" katmanındadır: temel
+   dosyadaki (style.css, "base" katmanı) kurallara seçici ağırlığına bakılmaksızın baskın gelir.
+
+   Bu tema, temel görünümün 1024x768 sahnesini bir Luna penceresine çevirir: üstte 30
+   piksellik başlık çubuğu, solda 330 piksellik mavi görev bölmesi (mod listesi bir "görev
+   grubu" olur), sağda beyaz alanda karolar ya da satırlar. */
 @layer themes {
-  /* ---------------------------------------------------------------- variables and backdrop */
+  /* ---------------------------------------------------------------- değişkenler ve arka plan
+     Temel dosyadaki değişkenlerin bu temadaki değerleri ve temaya özgü yeni değişkenler.
+     Bileşenler var(--slab), var(--gel) ... kullandığı için yalnızca değerleri değiştirmek
+     birçok bileşeni kendiliğinden Luna renklerine çevirir. */
 
   body[data-theme='whistler'] {
     --era: Tahoma, 'Segoe UI', Verdana, sans-serif;
+    /* --cap: başlık çubuklarının yazı tipi (caption) */
     --cap: 'Trebuchet MS', Trebuchet, sans-serif;
+    /* Luna başlık çubuğu gradyanının beş rengi (yukarıdan aşağıya) */
     --luna1: #0058ee;
     --luna2: #3593ff;
     --luna3: #288eff;
     --luna4: #127dff;
     --luna5: #036ffc;
-    --hl: #316ac5; /* Luna selection blue */
+    --hl: #316ac5; /* Luna seçim mavisi (highlight) */
     --pane1: #7ba2e7;
-    --pane2: #6375d6; /* task pane gradient */
+    --pane2: #6375d6; /* görev bölmesi gradyanı (üst ve alt renk) */
+    /* Görev grubu: zemini, başlığının iki rengi (beyazdan açık maviye) ve yazı rengi */
     --group: #d6dff7;
     --grouphead1: #ffffff;
     --grouphead2: #c6d3f7;
     --grouptext: #215dc6;
+    /* Beyaz içerik alanı üzerinde siyah yazı (temel görünümde açık renk yazı vardı) */
     --text: #000;
     --text-dim: #333;
     --text-faint: #555;
+    /* Levhalar beyaz; odak jeli mavi ve ortasında keskin geçişli (Luna düğme parlaklığı) */
     --slab: #ffffff;
     --slab-edge: #ffffff;
     --slab-hover: #e8f0ff;
     --gel: linear-gradient(to bottom, #4b8cf0 0%, #3a7ae0 49%, #2a66cc 51%, #3573d8 100%);
     --gel-edge: #9ec3ff;
+    /* "yeşil" vurgu rengi bu temada mavidir (ilerleme çubukları, izlendi noktaları) */
     --green: #316ac5;
     background: #3a6ea5;
   }
-  /* Bliss, more or less: sky, a hill, some haze */
+  /* Aşağı yukarı Bliss (XP'nin ünlü duvar kâğıdı): gökyüzü, bir tepe, biraz pus. Resim
+     yerine gradyanlarla çizilir: gökyüzü yukarıdan aşağı açılan mavi, iki beyaz elips bulut
+     ve alttan taşan yeşil bir yarım elips tepe */
   body[data-theme='whistler'] #backdrop {
     background: linear-gradient(to bottom, #2c5fb0 0%, #5c93d8 35%, #a9cdef 62%, #c9e1f5 66%);
   }
@@ -41,6 +64,8 @@
       radial-gradient(ellipse 60% 20% at 30% 45%, #fff, transparent),
       radial-gradient(ellipse 50% 14% at 75% 52%, #fff, transparent);
   }
+  /* Tepe: pencereden geniş (-%10 / -%10) ve alttan taşan bir kutu; üst köşeleri elips
+     yarıçapıyla (50% / 60%) yuvarlatılınca tepe biçimi çıkar */
   body[data-theme='whistler'] #backdrop .backdrop-hill {
     position: absolute;
     left: -10%;
@@ -51,7 +76,7 @@
     background: linear-gradient(to bottom, #7dbe3c 0%, #4e9a2f 40%, #2f6b1e 100%);
   }
 
-  /* the stage is a window */
+  /* sahne bir penceredir: beyaz zemin, koyu mavi kenarlık, üst köşeleri yuvarlak, gölgeli */
   body[data-theme='whistler'] #stage {
     background: #fff;
     border: 1px solid #0831d9;
@@ -59,9 +84,12 @@
     box-shadow: 0 6px 26px rgba(0, 0, 0, 0.45);
     overflow: hidden;
   }
+  /* Ekran geçiş kayması yok: Windows pencereleri içeriğini anında değiştirir */
   body[data-theme='whistler'] .screen {
     animation: none;
   }
+  /* Başlık çubuğu: pencerenin üstünde 30 piksel, beş renkli Luna gradyanı, beyaz kalın yazı
+     ve koyu mavi yazı gölgesi */
   body[data-theme='whistler'] #site-header {
     display: flex;
     position: absolute;
@@ -90,7 +118,7 @@
     height: 16px;
     margin-right: 6px;
   }
-  /* the back button belongs to the phone layout; a Luna title bar has none */
+  /* geri düğmesi telefon düzenine aittir; bir Luna başlık çubuğunda olmaz */
   body[data-theme='whistler'] #back-button {
     display: none;
   }
@@ -100,6 +128,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  /* Pencere düğmeleri (küçült, kapat): 21x21, beyaz kenarlıklı yuvarlatılmış mavi kareler */
   body[data-theme='whistler'] #site-header .window-button {
     width: 21px;
     height: 21px;
@@ -115,6 +144,7 @@
     text-shadow: none;
     cursor: pointer;
   }
+  /* Kapat düğmesi kırmızı-turuncu */
   body[data-theme='whistler'] #site-header .window-button.close-button {
     background: linear-gradient(to bottom, #e77e67, #c7472f 60%, #d65a42);
   }
@@ -122,10 +152,12 @@
     filter: brightness(1.15);
   }
 
-  /* undo the 2002 base geometry this theme does not share */
+  /* temel dosyadaki 2002 geometrisinin bu temanın paylaşmadığı kısımlarını geri al:
+     yuvarlak köşeler, renkli karo zeminleri, sabit karo boyutları, kalın yazılar */
   body[data-theme='whistler'] .slab {
     border-radius: 0;
   }
+  /* Karo: Gezgin'in "Küçük Resimler" görünümü gibi; zemin yok, yalnızca resim ve altında ad */
   body[data-theme='whistler'] .tile {
     width: 150px;
     height: auto;
@@ -166,7 +198,10 @@
     background: transparent;
   }
 
-  /* left task pane */
+  /* sol görev bölmesi
+     Filigran ve cihaz silüeti bu temada yok. Bölmenin kendisi ekranın ::before sözde
+     öğesidir: başlık çubuğunun altından (top 30) pencerenin dibine kadar 330 piksellik mavi
+     gradyan şerit (HTML'e ek öğe gerekmez). */
   body[data-theme='whistler'] .watermark,
   body[data-theme='whistler'] .home-ghost {
     display: none;
@@ -180,6 +215,8 @@
     height: 738px;
     background: linear-gradient(to bottom, var(--pane1), var(--pane2));
   }
+  /* Bölüm etiketi, görev grubunun başlığı olur: beyazdan açık maviye gradyan, üst köşeleri
+     yuvarlak, sağında "«" (grubu daralt) işareti */
   body[data-theme='whistler'] .section-label {
     left: 24px;
     top: 52px;
@@ -195,12 +232,15 @@
     background: linear-gradient(to right, var(--grouphead1), var(--grouphead2));
     border-radius: 6px 6px 0 0;
   }
+  /* '\00AB' CSS'te "«" karakterinin kodudur (Unicode U+00AB) */
   body[data-theme='whistler'] .section-label::after {
     content: '\00AB';
     margin-left: auto;
     font-weight: bold;
     color: var(--grouptext);
   }
+  /* Mod listesi, görev grubunun gövdesidir: açık mavi zemin, beyaz kenarlık (üstü hariç:
+     başlıkla birleşir) */
   body[data-theme='whistler'] .mode-list {
     left: 24px;
     top: 78px;
@@ -222,6 +262,7 @@
     color: var(--grouptext);
     border-radius: 3px;
   }
+  /* Her görevin solunda küçük mavi bir simge karesi (Gezgin görev bağlantıları gibi) */
   body[data-theme='whistler'] .mode-list .mode-item::before {
     content: '';
     position: absolute;
@@ -239,6 +280,7 @@
   body[data-theme='whistler'] .row-list .row-item.is-focused .row-value {
     color: #fff;
   }
+  /* Fare üzerindeyken altı çizili: görev bölmesindeki bağlantılar böyle davranırdı */
   body[data-theme='whistler'] .mode-list .mode-item:hover {
     background: #e8f0ff;
     text-decoration: underline;
@@ -250,6 +292,7 @@
     font-weight: bold;
     text-shadow: none;
   }
+  /* Seçili mod noktası bir radyo düğmesine benzer: beyaz daire, içi yeşil (radyal gradyan) */
   body[data-theme='whistler'] .mode-list .mode-item .mode-dot {
     right: 10px;
     width: 8px;
@@ -266,7 +309,7 @@
     border-color: #fff;
   }
 
-  /* content */
+  /* içerik: görev bölmesinin sağındaki beyaz alan (x=350'den başlar, 650 piksel genişlik) */
   body[data-theme='whistler'] .title-block {
     left: 350px;
     top: 46px;
@@ -282,6 +325,7 @@
     font-size: 12px;
     color: #444;
   }
+  /* Izgara 4 sütun (150 piksellik karolar, 16 piksel aralık) */
   body[data-theme='whistler'] .tile-grid {
     left: 350px;
     top: 100px;
@@ -291,6 +335,7 @@
     column-gap: 16px;
     row-gap: 12px;
   }
+  /* Küçük resim çerçevesi: ince mavi kenarlık, açık zemin, 2 piksel iç boşluk */
   body[data-theme='whistler'] .tile .tile-thumb {
     border: 1px solid #a0b8e4;
     background: #f4f7fc;
@@ -311,6 +356,7 @@
     color: #000;
     padding: 1px 3px;
   }
+  /* Odaktaki karonun adı mavi zemin üzerinde beyaz (Gezgin'de seçili dosya adı gibi) */
   body[data-theme='whistler'] .tile.is-focused .tile-caption {
     background: var(--hl);
     color: #fff;
@@ -322,6 +368,8 @@
     width: 650px;
     height: 560px;
   }
+  /* Satırlar Gezgin'in "Ayrıntılar" görünümü gibi: 24 piksel, saydam zemin, 13 piksel yazı;
+     odaktaki satır seçim mavisi */
   body[data-theme='whistler'] .row-list .row-item {
     height: 24px;
     width: 650px;
@@ -359,6 +407,7 @@
   body[data-theme='whistler'] .row-list .row-item .row-mark .row-mark-dot {
     background: #21a121;
   }
+  /* Sayfa göstergesi bu temada pencerenin sağ altında */
   body[data-theme='whistler'] .paging {
     left: 700px;
     top: 700px;
@@ -402,7 +451,9 @@
     color: #0a246a;
   }
 
-  /* start screen = the Luna start menu */
+  /* başlangıç ekranı = Luna Başlat menüsü
+     Üstte kullanıcı şeridi (resim + ad), ortada beyaz menü (simgeli girdiler), altta "Log
+     Off / Turn Off Computer" alt bilgisi. Saat sağ altta, görev çubuğundaki saat gibi. */
   body[data-theme='whistler'] .clock {
     left: 620px;
     top: 668px;
@@ -418,6 +469,8 @@
     color: #0a246a;
     font-weight: bold;
   }
+  /* Kullanıcı şeridi: mavi gradyan üzerinde kullanıcı resmi (yeşil kare içinde ☺) ve ad
+     (Profil formundaki görünen ad) */
   body[data-theme='whistler'] .user-band {
     display: flex;
     position: absolute;
@@ -445,6 +498,7 @@
     justify-content: center;
     font-size: 22px;
   }
+  /* Menü gövdesi: beyaz, koyu mavi kenarlıklı (üstü hariç: kullanıcı şeridiyle birleşir) */
   body[data-theme='whistler'] .start-menu {
     left: 350px;
     top: 124px;
@@ -466,6 +520,7 @@
     color: #000;
     position: relative;
   }
+  /* Girdi simgeleri bu temada görünür: solda 30x30 mavi çizgili simgeler */
   body[data-theme='whistler'] .start-menu .start-entry .start-entry-icon {
     position: absolute;
     left: 12px;
@@ -494,6 +549,7 @@
   body[data-theme='whistler'] .start-menu .start-entry.is-focused .start-entry-icon svg {
     stroke: #fff;
   }
+  /* Alt bilgi: menünün altında, alt köşeleri yuvarlak mavi şerit; sağda iki simgeli yazı */
   body[data-theme='whistler'] .start-footer {
     display: flex;
     position: absolute;
@@ -515,6 +571,7 @@
     align-items: center;
     gap: 5px;
   }
+  /* "Turn Off" simgesi kırmızı, "Log Off" simgesi yeşil (sonraki kural) küçük kareler */
   body[data-theme='whistler'] .start-footer .power-icon {
     width: 16px;
     height: 16px;
@@ -527,7 +584,8 @@
     background: linear-gradient(#5fbf4b, #3c8c34);
   }
 
-  /* now playing */
+  /* şimdi çalıyor: kapak, ad, spektrum ve ilerleme çubuğu beyaz alanda, Luna renkleriyle.
+     Spektrum siyah bir kutuda (Windows Media Player'ın görselleştirme alanı gibi) */
   body[data-theme='whistler'] .now-playing-art {
     left: 480px;
     top: 90px;
@@ -578,7 +636,9 @@
     color: #555;
   }
 
-  /* chrome outside the window */
+  /* pencerenin dışındaki öğeler
+     Masaüstü damgası (#beta-mark) yalnızca bu temada görünür. Hap ve küçük "şimdi çalıyor"
+     kutusu Luna kenarlık rengini alır. */
   body[data-theme='whistler'] #beta-mark {
     display: block;
   }
@@ -596,6 +656,8 @@
   body[data-theme='whistler'] #now-playing-inset .inset-text .inset-artist {
     color: #444;
   }
+  /* Küçük spektrumun yeşil çubukları renk tonu 160 derece döndürülerek maviye çevrilir
+     (çizim kodu değişmeden temaya uyar) */
   body[data-theme='whistler'] #now-playing-inset canvas {
     filter: hue-rotate(160deg);
   }
@@ -605,7 +667,9 @@
     font-family: var(--era);
   }
 
-  /* dialog and player menu in Luna */
+  /* Luna'da ileti kutusu ve oynatıcı menüsü
+     İleti kutusu küçük bir Luna penceresi olur: bej (#ece9d8, XP'nin düğme yüzü rengi)
+     gövde, mavi başlık çubuğu, beyazdan bej rengine gradyanlı klasik düğmeler. */
   body[data-theme='whistler'] .dialog-box {
     background: #ece9d8;
     border: 1px solid #0831d9;
@@ -641,6 +705,7 @@
     border-radius: 3px;
     color: #000;
   }
+  /* Odaktaki düğme: Luna'daki gibi içte açık mavi bir çerçeve (yeşil jel değil) */
   body[data-theme='whistler'] .dialog-box .dialog-button.is-focused {
     background: linear-gradient(to bottom, #fff, #ecebe5);
     box-shadow: inset 0 0 0 2px #b9d7fb;
@@ -648,7 +713,8 @@
     color: #000;
     text-shadow: none;
   }
-  /* Luna form controls: light fields on the beige dialog */
+  /* Luna form denetimleri: bej pencerede açık renkli alanlar. color-scheme: light,
+     tarayıcının kendi çizdiği parçaları (açılır liste oku, kaydırıcı) açık renk çizer */
   body[data-theme='whistler'] .form-panel {
     color-scheme: light;
   }
@@ -687,6 +753,8 @@
   body[data-theme='whistler'] .form-panel output {
     font-size: 12px;
   }
+  /* Tuş tabloları: Hakkında sayfasındaki tablo beyaz zeminde, video üstündeki tuş
+     açıklaması (#key-legend) koyu zeminde durur; bu yüzden renkleri farklı */
   body[data-theme='whistler'] .key-table th,
   body[data-theme='whistler'] .key-table td {
     border-bottom-color: #d6dff7;
@@ -697,6 +765,7 @@
   body[data-theme='whistler'] #key-legend tbody th {
     color: #9ec3ff;
   }
+  /* Oynatıcı menüsü: Luna bağlam menüsü gibi beyaz kutu, mavi başlık çubuğu, ince satırlar */
   body[data-theme='whistler'] #player-menu {
     background: #fff;
     border: 1px solid #0a246a;
@@ -734,6 +803,7 @@
   body[data-theme='whistler'] .player-menu-item.is-focused .player-menu-value {
     color: #fff;
   }
+  /* Videonun ilerleme dolgusu bu temanın jeli (mavi) */
   body[data-theme='whistler'] #osd-fill {
     background: var(--gel);
   }

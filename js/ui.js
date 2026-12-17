@@ -1,19 +1,32 @@
 'use strict';
-/* ui.js — the small pieces every screen uses: toast messages, the message box,
-   navigation sounds, volume and full screen. */
+/* ui.js — bütün ekranların ortak kullandığı küçük arayüz parçaları.
 
-// ---------------------------------------------------------------- toast
+   Bölümler (her biri aşağıda çizgili bir başlıkla ayrılır):
+     - toast:        ekranın altında birkaç saniye görünüp kaybolan kısa bildirim,
+     - message box:  Evet / Hayır gibi düğmeli ileti kutusu (Promise ile yanıt bekler),
+     - navigation sounds: imleç tıkı, seçim notası, hata vızıltısı ve açılış sesi,
+     - starting playback: video / ses oynatmayı güvenle başlatan yardımcı,
+     - volume:       müzik ve videonun ortak ses düzeyi (ayarlara kaydedilir),
+     - full screen:  tam ekrana girip çıkma.
+   Buradaki fonksiyonlar global'dir; diğer dosyalar doğrudan showToast(...) gibi çağırır. */
 
+// ---------------------------------------------------------------- toast (kısa bildirim)
+
+// index.html'deki bildirim kutusu ve onu gizleyecek zamanlayıcının kimliği
 const toastElement = selectElement('#toast');
 let toastTimer = 0;
 
 /**
- * Shows a short message near the bottom of the screen.
- * @param {string} message
- * @param {number} [durationMs] how long it stays up
+ * Ekranın altına yakın kısa bir ileti gösterir ve bir süre sonra gizler.
+ * Arka arkaya çağrılırsa önceki zamanlayıcı iptal edilir (clearTimeout); böylece yeni ileti
+ * kendi süresinin tamamı boyunca görünür, eskisinin zamanlayıcısı onu erken kapatmaz.
+ * @param {string} message gösterilecek metin; boş ya da metin değilse hiçbir şey yapılmaz
+ * @param {number} [durationMs] iletinin ekranda kalacağı süre (milisaniye)
  */
 function showToast(message, durationMs = 1800) {
+  // Parametre denetimi: yalnızca boş olmayan metinler gösterilir
   if (typeof message !== 'string' || message === '') return;
+  // textContent kullanılır (innerHTML değil): metin HTML olarak yorumlanmaz, güvenlidir
   toastElement.textContent = message;
   toastElement.hidden = false;
   clearTimeout(toastTimer);
@@ -22,46 +35,62 @@ function showToast(message, durationMs = 1800) {
   }, durationMs);
 }
 
-// ---------------------------------------------------------------- message box
+// ---------------------------------------------------------------- message box (ileti kutusu)
 
+// İleti kutusunun parçaları: karartılmış arka plan, başlık, metin ve düğme satırı
 const dialogOverlay = selectElement('#dialog-overlay');
 const dialogTitle = selectElement('#dialog-title');
 const dialogText = selectElement('#dialog-text');
 const dialogButtons = selectElement('#dialog-buttons');
 
-/** The message box on screen: { focusedIndex, buttonCount, finish }, or null. */
+/**
+ * Ekrandaki ileti kutusunun durumu; açık kutu yoksa null.
+ *   focusedIndex: klavyeyle üzerinde durulan düğmenin sırası,
+ *   buttonCount:  düğme sayısı,
+ *   finish:       kutuyu kapatıp seçilen düğmenin sırasını geri veren fonksiyon.
+ */
 let activeDialog = null;
 
-/** Moves the highlight to the button the keyboard is on. */
+/**
+ * Vurguyu klavyenin üzerinde durduğu düğmeye taşır: her düğmeye "is-focused" sınıfı,
+ * yalnızca sırası focusedIndex'e eşitse verilir (classList.toggle'ın ikinci parametresi).
+ */
 function paintDialogFocus() {
   [...dialogButtons.children].forEach((button, index) => {
     button.classList.toggle('is-focused', index === activeDialog.focusedIndex);
   });
 }
 
-// event delegation: every message box makes new buttons, but the button row listens once
+// Olay yetkilendirme (event delegation): her ileti kutusu yeni düğmeler oluşturur, ama
+// dinleyiciler düğmelere tek tek değil, düğme satırına bir kez eklenir. Tıklanan düğmenin
+// sırası data-index niteliğinden okunur ve onHover / onClick'e verilir.
 delegateItemEvents(dialogButtons, {
+  // Fare bir düğmenin üzerine gelince klavye vurgusu da oraya taşınır
   onHover: (index) => {
     if (!activeDialog || activeDialog.focusedIndex === index) return;
     activeDialog.focusedIndex = index;
     paintDialogFocus();
   },
+  // Tıklama, o düğmeyi seçer ve kutuyu kapatır
   onClick: (index) => {
     if (activeDialog) activeDialog.finish(index);
   },
 });
 
 /**
- * Asks a question and waits for the answer.
- * @param {object} options
- * @param {string} options.title
- * @param {string} options.text
- * @param {string[]} [options.buttons] button labels, left to right
- * @param {number} [options.defaultIndex] the button that starts highlighted
- * @returns {Promise<number>} the index of the chosen button; Back picks the last one
+ * Bir soru sorar ve yanıtı bekler. Promise döndürdüğü için çağıran kod
+ * "const index = await showDialog({...})" diye yazabilir; kullanıcı bir düğme seçene kadar
+ * o kod bekler, uygulamanın geri kalanı çalışmaya devam eder.
+ * @param {object} options seçenekler (nesne yıkımı / destructuring ile alınır)
+ * @param {string} options.title kutunun başlığı
+ * @param {string} options.text sorunun metni
+ * @param {string[]} [options.buttons] düğme yazıları, soldan sağa; varsayılan Yes / No
+ * @param {number} [options.defaultIndex] başlangıçta vurgulu olan düğmenin sırası
+ * @returns {Promise<number>} seçilen düğmenin sırası; Geri (Back) tuşu sonuncuyu seçer
  */
 function showDialog({ title, text, buttons = ['Yes', 'No'], defaultIndex = 0 }) {
   return new Promise((resolve) => {
+    // Kutuyu gizleyip durumu sıfırlayan ve Promise'i seçilen sırayla tamamlayan fonksiyon
     const finish = (chosenIndex) => {
       dialogOverlay.hidden = true;
       activeDialog = null;
@@ -69,6 +98,7 @@ function showDialog({ title, text, buttons = ['Yes', 'No'], defaultIndex = 0 }) 
     };
     dialogTitle.textContent = title;
     dialogText.textContent = text;
+    // Önceki kutunun düğmelerini sil, her yazı için yeni bir <button> oluştur
     dialogButtons.replaceChildren();
     buttons.forEach((label, index) => {
       const button = createElement('button', 'slab dialog-button', label);
@@ -77,6 +107,7 @@ function showDialog({ title, text, buttons = ['Yes', 'No'], defaultIndex = 0 }) 
       dialogButtons.appendChild(button);
     });
     activeDialog = {
+      // clamp: geçersiz bir defaultIndex verilse bile sıra 0 ile son düğme arasında kalır
       focusedIndex: clamp(defaultIndex, 0, buttons.length - 1),
       buttonCount: buttons.length,
       finish,
@@ -86,35 +117,47 @@ function showDialog({ title, text, buttons = ['Yes', 'No'], defaultIndex = 0 }) 
   });
 }
 
+/**
+ * Ekranda bir ileti kutusu açık mı?
+ * @returns {boolean} açık kutu varsa true
+ */
 function isDialogOpen() {
   return activeDialog !== null;
 }
 
 /**
- * Keyboard handling while a message box is open.
- * @param {string} keyName
- * @returns {boolean} true when a message box was open and took the key
+ * İleti kutusu açıkken klavye tuşlarını işler. input.js her tuşu önce buraya sorar; kutu
+ * açıksa tuş arkadaki ekrana hiç ulaşmaz.
+ * Ok tuşları vurguyu döngüsel taşır: % (mod) işlemi sayesinde son düğmeden sonra ilkine,
+ * ilkinden önce sonuncuya geçilir (+ buttonCount, sonucun eksiye düşmemesi içindir).
+ * @param {string} keyName input.js'in tuşa verdiği ad ('left', 'enter', 'back' ...)
+ * @returns {boolean} bir ileti kutusu açıksa ve tuşu aldıysa true
  */
 function handleDialogKey(keyName) {
   if (!activeDialog) return false;
   const { buttonCount } = activeDialog;
   switch (keyName) {
+    // Sol / yukarı: bir önceki düğme
     case 'left':
     case 'up':
       activeDialog.focusedIndex = (activeDialog.focusedIndex + buttonCount - 1) % buttonCount;
       break;
+    // Sağ / aşağı / Tab: bir sonraki düğme
     case 'right':
     case 'down':
     case 'tab':
       activeDialog.focusedIndex = (activeDialog.focusedIndex + 1) % buttonCount;
       break;
+    // Enter / boşluk: vurgulu düğmeyi seç
     case 'enter':
     case 'space':
       activeDialog.finish(activeDialog.focusedIndex);
       return true;
+    // Geri: son düğmeyi seç (genellikle "No" ya da "Cancel", yani güvenli seçenek)
     case 'back':
       activeDialog.finish(buttonCount - 1);
       return true;
+    // Diğer tuşlar yutulur: kutu açıkken arkadaki ekran tepki vermemeli
     default:
       break;
   }
@@ -122,33 +165,54 @@ function handleDialogKey(keyName) {
   return true;
 }
 
-/** A Yes / No question. @returns {Promise<boolean>} true for Yes */
+/**
+ * Evet / Hayır sorusu sorar (ör. "Bu klasörü kaldırmak istiyor musunuz?").
+ * @param {string} title kutunun başlığı
+ * @param {string} text sorunun metni
+ * @returns {Promise<boolean>} Yes seçildiyse true, No ya da Geri ise false
+ */
 async function confirmAction(title, text) {
   const chosenIndex = await showDialog({ title, text });
   return chosenIndex === 0;
 }
 
-/** A message with a single OK button. */
+/**
+ * Tek "OK" düğmeli bilgi iletisi gösterir.
+ * @param {string} title kutunun başlığı
+ * @param {string} text iletinin metni
+ * @returns {Promise<number>} kutu kapanınca tamamlanır (her zaman 0)
+ */
 function showMessage(title, text) {
   return showDialog({ title, text, buttons: ['OK'] });
 }
 
-// ---------------------------------------------------------------- navigation sounds
-// The shell had four: a tick on every cursor move, a note on select, a buzz on error and a
-// startup sting. Whistler ships its own small synthesised versions in assets/sounds/
-// (focus.wav, select.wav, error.wav, intro.wav); drop other files with the same names there
-// to change them. A file that fails to load is remembered and never asked for again.
+// ---------------------------------------------------------------- navigation sounds (sesler)
+// Örnek alınan arayüzde dört ses vardı: her imleç hareketinde bir tık, seçimde bir nota,
+// hatada bir vızıltı ve açılışta kısa bir müzik. Whistler bunların kendi ürettiği küçük
+// sentezlenmiş sürümleriyle gelir: assets/sounds/ içinde focus.wav, select.wav, error.wav,
+// intro.wav. Sesleri değiştirmek için aynı adlı başka dosyalar oraya konabilir.
+// Yüklenemeyen bir dosya hatırlanır ve bir daha istenmez (konsolda tekrar tekrar hata çıkmaz).
 
+// Ses modülü: IIFE (hemen çalışan fonksiyon) ile iç değişkenler dışarıdan gizlenir
 const uiSounds = (() => {
   const SOUND_NAMES = ['focus', 'select', 'error', 'intro'];
+  // Ses adı -> <audio> nesnesi; her dosya bir kez yüklenir, sonra yeniden kullanılır
   const clips = new Map();
+  // Dosyası bulunamayan seslerin adları (Set: her ad en çok bir kez bulunur)
   const missingSounds = new Set();
 
-  /** @returns {HTMLAudioElement|null} the clip, or null once its file is known to be absent */
+  /**
+   * Bir sesin <audio> nesnesini verir; ilk istekte oluşturur ve yüklemeye başlar.
+   * Yükleme hatası olursa ("error" olayı, { once: true } ile yalnızca bir kez dinlenir)
+   * ses eksikler listesine eklenir.
+   * @param {string} soundName ses adı ('focus', 'select', 'error' ya da 'intro')
+   * @returns {HTMLAudioElement|null} ses nesnesi; dosyanın olmadığı biliniyorsa null
+   */
   function loadClip(soundName) {
     if (missingSounds.has(soundName)) return null;
     if (!clips.has(soundName)) {
       const clip = new Audio(`assets/sounds/${soundName}.wav`);
+      // preload 'auto': tarayıcı dosyayı hemen indirsin, ilk çalışta gecikme olmasın
       clip.preload = 'auto';
       clip.addEventListener('error', () => missingSounds.add(soundName), { once: true });
       clips.set(soundName, clip);
@@ -156,40 +220,53 @@ const uiSounds = (() => {
     return clips.get(soundName);
   }
 
+  // Dışarıya açılan arayüz
   return {
-    /** Plays one of the four sounds if the Sounds setting is on and its file exists. */
+    /**
+     * Dört sesten birini çalar; "Sounds" ayarı kapalıysa ya da dosya yoksa sessiz kalır.
+     * @param {string} soundName ses adı
+     */
     play(soundName) {
+      // Ayar localStorage'daki whistler.state içinden okunur (settings.sounds)
       if (!getSetting('sounds')) return;
       const clip = loadClip(soundName);
       if (!clip) return;
       try {
+        // Başa sar: hızlı ardışık tıklarda ses yarıda kalsa bile yeniden baştan çalar
         clip.currentTime = 0;
+        // Açılış sesi biraz daha yüksek, gezinme sesleri kısık
         clip.volume = soundName === 'intro' ? 0.6 : 0.35;
-        // play() is refused until the user has pressed a key; that is fine for a tick
+        // Tarayıcılar, kullanıcı bir tuşa basana kadar sesli oynatmayı reddeder (autoplay
+        // kuralı); play() bu durumda reddedilen bir Promise döndürür. Bir tık sesi için bu
+        // önemsizdir, bu yüzden hata sessizce yutulur (boş catch)
         clip.play().catch(() => {});
       } catch (error) {
         reportProblem(`Playing the "${soundName}" sound`, error);
       }
     },
-    /** @returns {boolean} whether at least one sound file was found */
+    /**
+     * Ayarlar ekranı "Sounds" satırının açıklamasını buna göre yazar.
+     * @returns {boolean} en az bir ses dosyası bulunduysa true
+     */
     isAvailable() {
       return [...clips.keys()].some((soundName) => !missingSounds.has(soundName));
     },
-    /** Starts loading all four, which also finds out which ones exist. */
+    /** Dört sesin de yüklenmesini başlatır; böylece hangilerinin var olduğu da anlaşılır. */
     probe() {
       SOUND_NAMES.forEach(loadClip);
     },
   };
 })();
 
-// ---------------------------------------------------------------- starting playback
+// ---------------------------------------------------------------- starting playback (oynatma)
 
 /**
- * Starts a video or audio element. play() returns a promise that is rejected when the
- * request is overtaken (the user pauses, skips or stops before playback began); that is
- * normal and is not reported. Anything else is noted for the console.
- * @param {HTMLMediaElement} mediaElement
- * @param {string} [description] what is being played, for the report
+ * Bir video ya da ses öğesini oynatmaya başlar. play() bir Promise döndürür; oynatma
+ * başlamadan istek geçersiz kalırsa (kullanıcı duraklatır, atlar ya da durdurursa) bu
+ * Promise "AbortError" ile reddedilir. Bu olağan bir durumdur ve bildirilmez. Başka bir
+ * hata (ör. desteklenmeyen biçim) ise reportProblem ile konsola not edilir.
+ * @param {HTMLMediaElement} mediaElement oynatılacak <video> ya da <audio> öğesi
+ * @param {string} [description] oynatılan şeyin tanımı, hata iletisinde kullanılır
  */
 function playMedia(mediaElement, description = 'media') {
   mediaElement.play().catch((error) => {
@@ -197,32 +274,41 @@ function playMedia(mediaElement, description = 'media') {
   });
 }
 
-// ---------------------------------------------------------------- volume
-// Music and video share one volume, saved as the "volume" setting (0-100).
+// ---------------------------------------------------------------- volume (ses düzeyi)
+// Müzik ve video tek bir ses düzeyini paylaşır; düzey "volume" ayarı (0-100) olarak
+// localStorage'a kaydedilir ve uygulama yeniden açıldığında aynı düzeyle başlar.
 
+// Kaydı geciktiren zamanlayıcının kimliği (aşağıdaki setVolume'a bakınız)
 let volumeSaveTimer = 0;
 
-/** @returns {number} the volume in use, 0-100 */
+/**
+ * Kullanılmakta olan ses düzeyini verir. Tarayıcı düzeyi 0-1 arası tutar; 100 ile çarpılıp
+ * yuvarlanarak yüzdeye çevrilir.
+ * @returns {number} ses düzeyi, 0-100
+ */
 function currentVolume() {
   return Math.round(selectElement('#video').volume * 100);
 }
 
 /**
- * Sets the volume of both players.
- * @param {number} percent 0-100; values outside are clamped
- * @param {object} [options]
- * @param {boolean} [options.announce] show the new level in a toast
- * @param {boolean} [options.save] remember the level for next time
- * @returns {number} the level that was applied
+ * İki oynatıcının (müzik ve video) ses düzeyini ayarlar.
+ * @param {number} percent 0-100; dışındaki değerler sınıra çekilir (clamp)
+ * @param {object} [options] seçenekler
+ * @param {boolean} [options.announce] yeni düzeyi bir bildirimle (toast) göster
+ * @param {boolean} [options.save] düzeyi bir sonraki açılış için kaydet
+ * @returns {number} uygulanan düzey
  */
 function setVolume(percent, { announce = true, save = true } = {}) {
+  // Number(...) || 0: sayıya çevrilemeyen değer (NaN) 0 kabul edilir
   const level = clamp(Math.round(Number(percent) || 0), 0, 100);
   for (const mediaElement of [selectElement('#music-audio'), selectElement('#video')]) {
     mediaElement.volume = level / 100;
   }
   if (announce) showToast(`Volume ${level}%`, 900);
   if (save) {
-    // wait until the user stops pressing the key before writing to storage
+    // Kullanıcı tuşa basılı tutarken her adımda localStorage'a yazılmaz: kayıt 600 ms
+    // ertelenir ve her yeni basışta zamanlayıcı baştan kurulur ("debounce"). Böylece
+    // yalnızca son düzey, tuş bırakıldıktan sonra bir kez kaydedilir.
     clearTimeout(volumeSaveTimer);
     volumeSaveTimer = setTimeout(() => {
       if (level !== getSetting('volume')) saveSettings({ volume: level });
@@ -231,14 +317,24 @@ function setVolume(percent, { announce = true, save = true } = {}) {
   return level;
 }
 
-/** Turns the volume up or down by a number of percent. */
+/**
+ * Ses düzeyini verilen yüzde kadar artırır ya da azaltır (+/- tuşları).
+ * @param {number} deltaPercent değişim; artı ise yükseltir, eksi ise kısar
+ * @returns {number} uygulanan yeni düzey
+ */
 function changeVolume(deltaPercent) {
   return setVolume(currentVolume() + deltaPercent);
 }
 
-// ---------------------------------------------------------------- full screen
+// ---------------------------------------------------------------- full screen (tam ekran)
 
+/**
+ * Tam ekrana girer; zaten tam ekrandaysa çıkar. requestFullscreen bir Promise döndürür;
+ * tarayıcı izin vermezse (ör. kullanıcı etkileşimi olmadan çağrıldıysa) kullanıcıya
+ * bildirim gösterilir ve sorun konsola not edilir.
+ */
 function toggleFullscreen() {
+  // fullscreenElement: tam ekranda gösterilen öğe; tam ekran değilse null
   if (document.fullscreenElement) {
     document.exitFullscreen();
     return;

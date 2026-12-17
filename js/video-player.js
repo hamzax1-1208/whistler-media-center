@@ -1,44 +1,57 @@
 'use strict';
-/* video-player.js — the full-screen video player: the on-screen display, the options menu
-   (subtitles, chapters, speed, picture), resume points, hold-to-scan and its keys.
-   The markup is the <section id="player"> of index.html. */
+/* video-player.js — tam ekran video oynatıcı.
 
+   İçerik:
+     - ekran üstü gösterge (OSD: on-screen display): süre, ilerleme çubuğu, arabellek,
+       sarma / duraklatma göstergesi; birkaç saniye hareketsizlikte kendiliğinden gizlenir,
+     - seçenekler menüsü: altyazılar, bölümler (chapters), hız, görüntü (sığdır / doldur),
+     - altyazılar: videonun içindeki parçalar (MKV), yanındaki dosyalar ("Film.tr.srt") ve
+       elle açılan dosyalar; seçim aynı kuyruğun sonraki bölümlerinde hatırlanır,
+     - kaldığı yer (resume) kayıtları: localStorage'a 5 saniyede bir yazılır,
+     - basılı tutarak ileri / geri sarma (hold-to-scan) ve oynatıcının bütün tuşları.
+   HTML yapısı index.html'deki <section id="player"> öğesidir. */
+
+// Oynatıcı modülü: bütün iç durum bu IIFE'nin içinde gizlidir; sonda dışarıya küçük bir
+// arayüz (open, close, isOpen, handleKey, handleKeyUp ...) döndürülür
 const videoPlayer = (() => {
+  // index.html'deki oynatıcı parçaları
   const playerElement = selectElement('#player');
   const video = selectElement('#video');
   const menuElement = selectElement('#player-menu');
   const menuList = selectElement('#player-menu-list');
   const keyLegend = selectElement('#key-legend');
 
-  const SEEK_STEP_SECONDS = 10;
-  const CHAPTERLESS_SKIP_SECONDS = 90;
-  const HOLD_TO_SCAN_MS = 450;
-  const OSD_HIDE_DELAY_MS = 3000;
-  const LIFTED_SUBTITLE_LINE = -5; // text lines up from the bottom: clear of the on-screen display
-  const RESUME_SAVE_INTERVAL_MS = 5000;
-  const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
+  const SEEK_STEP_SECONDS = 10; // sol / sağ okun bir basışta atladığı süre
+  const CHAPTERLESS_SKIP_SECONDS = 90; // bölümü olmayan videoda "sonraki bölüm" atlaması
+  const HOLD_TO_SCAN_MS = 450; // bir ok bu kadar basılı kalınca sarma başlar
+  const OSD_HIDE_DELAY_MS = 3000; // göstergenin gizlenmeden önce kaldığı süre
+  // Altyazının yükseltileceği satır: alttan 5 satır yukarı, yani göstergenin üstü
+  const LIFTED_SUBTITLE_LINE = -5;
+  const RESUME_SAVE_INTERVAL_MS = 5000; // kaldığı yerin localStorage'a yazılma aralığı
+  const SPEEDS = [0.75, 1, 1.25, 1.5, 2]; // seçilebilen oynatma hızları
 
+  // Oynatıcının bütün durumu tek nesnede
   const state = {
     isOpen: false,
-    queue: [], // { file, path, label, series }
-    index: -1,
-    trackInfo: null, // subtitle tracks, audio tracks and chapters of the current file
-    // 'off', 'file:<name>' (a subtitle file next to the video), 'loaded' (a file opened by
-    // hand) or the number of a track inside the video
+    queue: [], // oynatma kuyruğu: { file, path, label, series } öğeleri
+    index: -1, // kuyruktaki konum
+    trackInfo: null, // o anki dosyanın altyazı parçaları, ses parçaları ve bölümleri
+    // Altyazı seçimi: 'off' (kapalı), 'file:<ad>' (videonun yanındaki bir altyazı dosyası),
+    // 'loaded' (elle açılan dosya) ya da videonun içindeki bir parçanın numarası
     subtitleChoice: 'off',
-    lastSubtitleChoice: null,
-    // what the viewer chose by hand, kept for the next episodes of the same queue:
-    // { kind: 'off' }, { kind: 'track', language, name } or { kind: 'file', tag }
+    lastSubtitleChoice: null, // en son açık olan seçim (S tuşu yeniden açarken kullanır)
+    // İzleyicinin elle seçtiği, aynı kuyruğun sonraki bölümleri için saklanan tercih:
+    // { kind: 'off' }, { kind: 'track', language, name } ya da { kind: 'file', tag }
     rememberedSubtitle: null,
-    subtitleUrl: null,
-    loadedSubtitle: null, // { name, url, forPath } of a subtitle file the user opened
-    speed: 1,
-    zoom: 'fit', // 'fit' or 'fill'
-    menu: null, // { kind, title, items, focusedIndex } while the options menu is open
-    hasEnded: false,
-    lastSavedAt: 0,
-    hideOsdTimer: 0,
-    // hold Left / Right to scan
+    subtitleUrl: null, // gösterilen WebVTT'nin adresi (blob: ise iş bitince serbest bırakılır)
+    loadedSubtitle: null, // elle açılan altyazı dosyası: { name, url, forPath }
+    speed: 1, // oynatma hızı
+    zoom: 'fit', // görüntü: 'fit' (sığdır) ya da 'fill' (doldur, kenarlar kırpılır)
+    menu: null, // seçenekler menüsü açıkken { kind, title, items, focusedIndex }
+    hasEnded: false, // video sonuna kadar oynadı mı
+    lastSavedAt: 0, // kaldığı yerin en son kaydedildiği an
+    hideOsdTimer: 0, // göstergeyi gizleyecek zamanlayıcı
+    // Sol / sağ oku basılı tutarak sarma
     heldKey: null,
     heldSince: 0,
     scanSpeed: 0,
@@ -48,11 +61,13 @@ const videoPlayer = (() => {
     wasPlayingBeforeScan: false,
   };
 
+  // Kuyrukta oynayan öğe
   const currentItem = () => state.queue[state.index];
 
-  // ---------------------------------------------------------------- languages and labels
+  // ---------------------------------------------------------------- diller ve etiketler
 
-  // ISO 639 codes as they appear in Matroska files (two and three letters)
+  // Matroska (MKV) dosyalarında geçtikleri biçimiyle ISO 639 dil kodları (iki ve üç harfli)
+  // -> menüde gösterilecek İngilizce dil adı
   const LANGUAGE_NAMES = {
     eng: 'English',
     en: 'English',
@@ -89,52 +104,79 @@ const videoPlayer = (() => {
     und: 'Unknown',
   };
 
-  /** The browser's own list of language names, for the codes the table above does not have. */
+  /**
+   * Tarayıcının kendi dil adları listesi (Intl.DisplayNames); yukarıdaki tabloda olmayan
+   * kodlar için. Eski tarayıcılarda yoksa null.
+   */
   const browserLanguageNames =
     typeof Intl !== 'undefined' && Intl.DisplayNames
       ? new Intl.DisplayNames(['en'], { type: 'language', fallback: 'none' })
       : null;
 
-  /** "eng" or "en-US" -> "English". An unknown code is returned as it is. */
+  /**
+   * Dil kodunu dil adına çevirir: "eng" ya da "en-US" -> "English". Bilinmeyen kod olduğu
+   * gibi döndürülür. Önce bölge eki atılır ("en-US" -> "en").
+   * @param {string} code dil kodu
+   * @returns {string} dil adı
+   */
   function languageName(code) {
     const baseCode = (code || 'und').toLowerCase().split('-')[0];
     if (LANGUAGE_NAMES[baseCode]) return LANGUAGE_NAMES[baseCode];
     try {
       return (browserLanguageNames && browserLanguageNames.of(baseCode)) || code;
     } catch {
-      return code; // not a language code at all
+      return code; // hiç dil kodu değil (Intl hata fırlatır)
     }
   }
 
-  /** The language of a subtitle track, from its tag or, failing that, from its name. */
+  /**
+   * Bir altyazı parçasının dili: önce parçanın dil etiketinden; etiket yoksa ("und")
+   * parçanın adından ("English Subs" gibi bir adda geçen dil adı aranır).
+   * @param {object} track altyazı parçası
+   * @returns {string} dil adı ya da 'Unknown'
+   */
   function trackLanguage(track) {
     const tagged = languageName(track.langIETF || track.lang);
     if (tagged !== 'Unknown') return tagged;
+    // \b sözcük sınırı: "English" adın içinde bir sözcük olarak geçmeli
     const namedLanguage = Object.values(LANGUAGE_NAMES).find(
       (name) => name !== 'Unknown' && new RegExp(`\\b${name}`, 'i').test(track.name || ''),
     );
     return namedLanguage || 'Unknown';
   }
 
-  /** What the menu calls a subtitle track, for example "English – Full Subtitles". */
+  /**
+   * Menünün bir altyazı parçasına verdiği ad, ör. "English – Full Subtitles". Zorunlu
+   * (forced) parçalar "(forced)" eki alır.
+   * @param {object} track altyazı parçası
+   * @returns {string} menü yazısı
+   */
   function subtitleLabel(track) {
     const language = trackLanguage(track);
     const trackName = (track.name || '').trim();
     let label = language;
-    // a name that already says the language ("Spanish (Latin America)") stands on its own
+    // Dili zaten söyleyen bir ad ("Spanish (Latin America)") tek başına yeterlidir;
+    // "Spanish – Spanish (Latin America)" gibi bir tekrar yazılmaz
     const nameSaysLanguage = trackName.toLowerCase().includes(language.toLowerCase());
     if (trackName && (language === 'Unknown' || nameSaysLanguage)) label = trackName;
     else if (trackName) label = `${language} – ${trackName}`;
     return label + (track.forced ? ' (forced)' : '');
   }
 
-  // ---- subtitle files next to the video ("Film.tr.srt")
+  // ---- videonun yanındaki altyazı dosyaları ("Film.tr.srt"), yani "sidecar" dosyalar
 
+  // O anki videonun yanındaki altyazı dosyaları (source.js bulur)
   const sidecars = () => (state.trackInfo && state.trackInfo.sidecars) || [];
+  // Bir dosyanın seçim değeri: "file:" + dosya adı
   const sidecarChoice = (sidecar) => `file:${sidecar.name}`;
   const isSidecarChoice = (choice) => typeof choice === 'string' && choice.startsWith('file:');
 
-  /** "Film.tr.srt" next to "Film.mkv" -> "tr"; "Film.srt" -> "". */
+  /**
+   * Altyazı dosyasının adındaki, video adından sonraki ek: "Film.mkv" yanında
+   * "Film.tr.srt" -> "tr"; "Film.srt" -> "". Video adı kadar karakter baştan kesilir.
+   * @param {object} sidecar altyazı dosyası
+   * @returns {string} küçük harfli ek
+   */
   function sidecarTag(sidecar) {
     const item = currentItem();
     const videoBaseName = item ? stripExtension(item.file.name) : '';
@@ -144,7 +186,12 @@ const videoPlayer = (() => {
       .toLowerCase();
   }
 
-  /** The language a subtitle file is marked with in its name, or null. */
+  /**
+   * Altyazı dosyasının adında belirtilen dil. Ek, ayraçlardan (. - _ boşluk) bölünür ve
+   * her parça hem kod ("tr", "eng") hem de açık ad ("turkish") olarak denenir.
+   * @param {object} sidecar altyazı dosyası
+   * @returns {string|null} dil adı; belirtilmemişse null
+   */
   function sidecarLanguage(sidecar) {
     const knownNames = Object.values(LANGUAGE_NAMES).filter((name) => name !== 'Unknown');
     for (const word of sidecarTag(sidecar).split(/[.\-_ ]+/)) {
@@ -155,12 +202,20 @@ const videoPlayer = (() => {
     return null;
   }
 
-  /** What the menu calls a subtitle file: its language, else its tag, else a plain name. */
+  /**
+   * Menünün bir altyazı dosyasına verdiği ad: dili; dil yoksa eki; o da yoksa genel bir ad.
+   * @param {object} sidecar altyazı dosyası
+   * @returns {string} menü yazısı
+   */
   function sidecarLabel(sidecar) {
     return sidecarLanguage(sidecar) || sidecarTag(sidecar) || 'Subtitle file next to the video';
   }
 
-  /** The name of the subtitles that are showing, for the menu and the toast. */
+  /**
+   * Gösterilmekte olan altyazının adı (menü ve bildirim için). Seçimin türüne göre:
+   * kapalı, elle açılan dosya, yandaki dosya ya da videonun içindeki parça.
+   * @returns {string} altyazının adı ya da 'Off'
+   */
   function currentSubtitleName() {
     const choice = state.subtitleChoice;
     if (choice === 'off') return 'Off';
@@ -175,14 +230,18 @@ const videoPlayer = (() => {
     return track ? subtitleLabel(track) : 'Off';
   }
 
-  // ---------------------------------------------------------------- on-screen display
+  // ---------------------------------------------------------------- ekran üstü gösterge (OSD)
 
-  /** Shows the on-screen display and hides it again after a few seconds of playback. */
+  /**
+   * Göstergeyi gösterir ve oynatma sürerken birkaç saniye sonra yeniden gizler. Her tuş
+   * basışında çağrılır; zamanlayıcı her seferinde baştan kurulur.
+   */
   function showOsd() {
     playerElement.classList.remove('osd-hidden');
     liftSubtitles();
     clearTimeout(state.hideOsdTimer);
     state.hideOsdTimer = setTimeout(() => {
+      // Duraklatılmışken, sararken ya da menü açıkken gösterge açık kalır
       if (video.paused || state.scanSpeed || state.menu) return;
       playerElement.classList.add('osd-hidden');
       liftSubtitles();
@@ -190,9 +249,11 @@ const videoPlayer = (() => {
   }
 
   /**
-   * Keeps the subtitles readable: while the on-screen display is showing, the lines at the
-   * bottom of the picture move up above it, and come back down when it hides. Lines with a
-   * place of their own (the top of the picture) are left alone.
+   * Altyazıları okunur tutar: gösterge açıkken resmin altındaki altyazı satırları onun
+   * üstüne çıkar, gösterge gizlenince yerine iner. Kendi konumu olan satırlara (ör. resmin
+   * üstünde duranlara) dokunulmaz.
+   * WebVTT'de her altyazı bir "cue"dur; cue.line satır konumudur ('auto' = en alt,
+   * eksi sayı = alttan o kadar satır yukarı).
    */
   function liftSubtitles() {
     const isOsdShowing = !playerElement.classList.contains('osd-hidden');
@@ -200,13 +261,16 @@ const videoPlayer = (() => {
     for (const track of video.textTracks) {
       let hasMoved = false;
       for (const cue of track.cues || []) {
+        // Alt satırdaki cue: satıra göre yerleşen ve konumu 'auto' ya da bizim verdiğimiz
+        // yükseltilmiş satır olan cue
         const isBottomCue =
           cue.snapToLines && (cue.line === 'auto' || cue.line === LIFTED_SUBTITLE_LINE);
         if (!isBottomCue || cue.line === wantedLine) continue;
         cue.line = wantedLine;
         hasMoved = true;
       }
-      // a line already on screen keeps its old place until the track is drawn afresh
+      // Ekranda zaten görünen bir satır, parça yeniden çizilene kadar eski yerinde kalır;
+      // kipi gizli -> gösterilen yapmak tarayıcıyı yeniden çizmeye zorlar
       if (hasMoved && track.mode === 'showing') {
         track.mode = 'hidden';
         track.mode = 'showing';
@@ -214,7 +278,12 @@ const videoPlayer = (() => {
     }
   }
 
-  /** How far the file is loaded past the current position, in seconds. */
+  /**
+   * Dosyanın, o anki konumdan itibaren nereye kadar yüklendiği (saniye). video.buffered
+   * birden çok aralık içerebilir (atlayınca); konumu içeren aralığın sonu alınır.
+   * @param {number} position o anki konum (saniye)
+   * @returns {number} yüklü kısmın sonu; konum yüklü değilse 0
+   */
   function bufferedEnd(position) {
     for (let i = 0; i < video.buffered.length; i++) {
       if (video.buffered.start(i) <= position && video.buffered.end(i) >= position)
@@ -223,7 +292,10 @@ const videoPlayer = (() => {
     return 0;
   }
 
-  /** Updates the times, the progress bar and the scan / pause indicator. */
+  /**
+   * Göstergedeki süreleri, ilerleme ve arabellek çubuklarını ve sarma / duraklatma
+   * göstergesini günceller. aria-valuenow, ekran okuyucular için ilerleme yüzdesidir.
+   */
   function paintOsd() {
     if (!state.isOpen) return;
     const duration = video.duration || 0;
@@ -243,33 +315,44 @@ const videoPlayer = (() => {
     selectElement('#osd-scan').textContent = indicator;
   }
 
-  // ---------------------------------------------------------------- resume points
+  // ---------------------------------------------------------------- kaldığı yer (resume)
 
-  /** Saves where the video is, or marks it watched in its last minute. */
+  /**
+   * Videonun nerede olduğunu localStorage'a kaydeder (CRUD: Create / Update); son dakikaya
+   * gelindiyse videoyu "izlendi" olarak işaretler. Kayıt biçimi:
+   *   resume[path] = { t: saniye, done: false }   yarıda bırakıldı
+   *   resume[path] = { t: 0, done: true }         izlendi
+   * saveResumePoint (state.js) kaydı appState'e yazar ve JSON.stringify ile saklar.
+   */
   async function saveResume() {
     const item = currentItem();
+    // Süre henüz bilinmiyorsa (üst veri yüklenmedi) kaydedecek anlamlı bir şey yok
     if (!item || !video.duration) return;
     state.lastSavedAt = Date.now();
     const position = video.currentTime;
+    // Jenerik genellikle son dakikadadır: oraya gelen videoyu izlenmiş saymak doğaldır
     const isWatched = state.hasEnded || position > video.duration - 60;
-    if (position < 20 && !isWatched) return; // barely started: nothing worth resuming
+    if (position < 20 && !isWatched) return; // ancak başlamış: devam edilecek bir şey yok
     await saveResumePoint(
       item.path,
       isWatched ? { t: 0, done: true } : { t: position, done: false },
     );
   }
 
-  // ---------------------------------------------------------------- subtitles
+  // ---------------------------------------------------------------- altyazılar
 
   /**
-   * Removes the subtitle track from the video.
-   * @param {boolean} [dropLoaded] also forget a hand-picked file that belongs to another video
+   * Altyazı parçasını videodan kaldırır.
+   * blob: adresleri bellekte duran verilere işaret eder; URL.revokeObjectURL ile serbest
+   * bırakılmazlarsa sayfa kapanana kadar bellek tutarlar (bellek sızıntısı).
+   * @param {boolean} [dropLoaded] başka bir videoya ait, elle açılmış dosyayı da unut
    */
   function clearSubtitleTracks(dropLoaded = true) {
     for (const trackElement of video.querySelectorAll('track')) trackElement.remove();
     if (state.subtitleUrl && state.subtitleUrl.startsWith('blob:'))
       URL.revokeObjectURL(state.subtitleUrl);
     state.subtitleUrl = null;
+    // Elle açılan dosya yalnızca açıldığı videoya aittir (forPath); başka bir videodaysak at
     const item = currentItem();
     if (
       dropLoaded &&
@@ -281,8 +364,14 @@ const videoPlayer = (() => {
     }
   }
 
-  /** Adds a WebVTT file to the video and switches it on. */
+  /**
+   * Videoya bir WebVTT dosyası ekler ve gösterir. Tarayıcı yalnızca WebVTT biçimini
+   * gösterebildiği için SRT / ASS dosyaları önce parsers.js'te WebVTT'ye çevrilir.
+   * @param {string} url WebVTT dosyasının adresi
+   * @param {string} label parçanın adı
+   */
   function addSubtitleTrack(url, label) {
+    // <track> öğesi: <video>'nun içine konan altyazı kaynağı
     const trackElement = document.createElement('track');
     trackElement.kind = 'subtitles';
     trackElement.label = label;
@@ -291,18 +380,20 @@ const videoPlayer = (() => {
     trackElement.default = true;
     video.appendChild(trackElement);
     trackElement.track.mode = 'showing';
-    // the cues arrive a moment later; place them once they are there
+    // Cue'lar bir an sonra (dosya yüklenince) gelir; geldiklerinde yerlerine konurlar
     trackElement.addEventListener('load', liftSubtitles);
   }
 
+  /** Altyazı boyutu ayarını uygular: "large" ise videoya large-cues sınıfı eklenir (CSS). */
   function applySubtitleSize() {
     video.classList.toggle('large-cues', getSetting('subtitleSize') === 'large');
   }
 
   /**
-   * Notes what the viewer chose by hand, so the next episode starts the same way: the same
-   * language and track name, the same kind of subtitle file, or no subtitles.
-   * @param {number|string} choice a track number, 'file:<name>', 'loaded' or 'off'
+   * İzleyicinin elle yaptığı seçimi not eder; böylece sonraki bölüm aynı biçimde başlar:
+   * aynı dil ve parça adı, aynı ekli altyazı dosyası ya da altyazısız. Parça numarası
+   * değil dil ve ad saklanır, çünkü numaralar bölümden bölüme değişebilir.
+   * @param {number|string} choice parça numarası, 'file:<ad>', 'loaded' ya da 'off'
    */
   function rememberSubtitleChoice(choice) {
     if (choice === 'off') {
@@ -317,13 +408,15 @@ const videoPlayer = (() => {
         ? { kind: 'track', language: trackLanguage(track), name: track.name }
         : null;
     } else {
-      state.rememberedSubtitle = null; // a file opened by hand belongs to one video only
+      state.rememberedSubtitle = null; // elle açılan dosya yalnızca bir videoya aittir
     }
   }
 
   /**
-   * The subtitles matching what the viewer chose earlier in this queue, if this video has them.
-   * @returns {number|string|null} a choice, or null when nothing was chosen or nothing matches
+   * İzleyicinin bu kuyrukta daha önce seçtiğine uyan altyazıyı bulur (bu videoda varsa).
+   * Önce aynı dil ve aynı ad, o yoksa aynı dilde zorunlu (forced) olmayan ilk parça.
+   * @param {object} trackInfo videonun parça bilgileri
+   * @returns {number|string|null} bir seçim; seçim yapılmadıysa ya da uyan yoksa null
    */
   function pickRememberedSubtitle(trackInfo) {
     const remembered = state.rememberedSubtitle;
@@ -343,12 +436,16 @@ const videoPlayer = (() => {
   }
 
   /**
-   * Chooses the subtitles a video starts with. What the viewer picked for the episode
-   * before comes first. Otherwise: a subtitle file marked with the preferred language, a
-   * track in that language (full dialogue rather than signs and songs), any subtitle file
-   * next to the video, then any track.
-   * @param {object} trackInfo
-   * @returns {number|string} a track number, 'file:<name>' or 'off'
+   * Bir videonun hangi altyazıyla başlayacağını seçer. Öncelik sırası:
+   *   1. izleyicinin önceki bölüm için yaptığı seçim,
+   *   2. ayarlarda altyazı kapalıysa kapalı,
+   *   3. tercih edilen dille işaretlenmiş bir altyazı dosyası,
+   *   4. o dilde bir parça (yalnızca tabela ve şarkı çevirisi değil, tam diyalog),
+   *   5. videonun yanındaki herhangi bir altyazı dosyası,
+   *   6. herhangi bir parça.
+   * Tercih edilen dil ayarı localStorage'daki settings.subtitleLang'den okunur.
+   * @param {object} trackInfo videonun parça bilgileri
+   * @returns {number|string} parça numarası, 'file:<ad>' ya da 'off'
    */
   function pickSubtitle(trackInfo) {
     const remembered = pickRememberedSubtitle(trackInfo);
@@ -356,8 +453,12 @@ const videoPlayer = (() => {
     if (getSetting('subtitles') === 'off') return 'off';
 
     const preferredLanguage = languageName(getSetting('subtitleLang') || 'eng');
+    // Zorunlu parçalar yalnızca yabancı dildeki kısa yerleri çevirir; tam altyazı değildir
     const candidates = trackInfo.subs.filter((track) => !track.forced);
+    // "Signs & Songs" parçaları yalnızca tabelaları ve şarkıları çevirir
     const isSignsTrack = (track) => /sign|song/i.test(track.name);
+    // Bir parça listesinin en iyisi: adında "full" / "dialog" geçen, yoksa varsayılan
+    // işaretli olan, yoksa tabela parçası olmayan, yoksa ilki
     const bestOf = (tracks) =>
       tracks.find((track) => /full|dialog/i.test(track.name)) ||
       tracks.find((track) => track.default && !isSignsTrack(track)) ||
@@ -378,10 +479,11 @@ const videoPlayer = (() => {
   }
 
   /**
-   * Switches to a subtitle track (or off).
-   * @param {number|string} choice a track number, 'file:<name>' or 'off'
-   * @param {boolean} announce true when the viewer asked for it: show a toast about the
-   *   result and remember the choice for the next episode
+   * Bir altyazı parçasına geçer (ya da altyazıyı kapatır). Parça videonun içindeyse
+   * source.js onu dosyadan ayıklayıp WebVTT'ye çevirir; bu, büyük dosyalarda zaman alabilir.
+   * @param {number|string} choice parça numarası, 'file:<ad>' ya da 'off'
+   * @param {boolean} announce izleyici kendisi istediyse true: sonucu bildirimle göster ve
+   *   seçimi sonraki bölüm için hatırla
    */
   async function applySubtitle(choice, announce) {
     const item = currentItem();
@@ -402,7 +504,8 @@ const videoPlayer = (() => {
     } catch (error) {
       reportProblem(`Extracting subtitles from ${item.label}`, error);
     }
-    // the user moved on while the file was being read
+    // Dosya okunurken kullanıcı başka videoya ya da başka bir altyazıya geçtiyse bu sonuç
+    // artık geçersizdir: adres serbest bırakılır ve hiçbir şey gösterilmez
     if (currentItem() !== item || state.subtitleChoice !== choice) {
       if (url && url.startsWith('blob:')) URL.revokeObjectURL(url);
       return;
@@ -417,7 +520,11 @@ const videoPlayer = (() => {
     if (announce) showToast(`Subtitles: ${currentSubtitleName()}`, 1400);
   }
 
-  /** Shows a subtitle file the user opened by hand. */
+  /**
+   * Kullanıcının elle açtığı bir altyazı dosyasını gösterir.
+   * @param {{name: string, url: string}} subtitle dosyanın adı ve WebVTT adresi
+   * @param {boolean} announce bildirim göster ve seçimi hatırla
+   */
   function applyLoadedSubtitle(subtitle, announce) {
     state.subtitleChoice = 'loaded';
     state.lastSubtitleChoice = 'loaded';
@@ -427,22 +534,29 @@ const videoPlayer = (() => {
     if (announce) showToast(`Subtitles: ${subtitle.name}`, 1400);
   }
 
-  /** Lets the user open an .srt, .vtt, .ass or .ssa file from anywhere on disk. */
+  /**
+   * Kullanıcının diskin herhangi bir yerinden .srt, .vtt, .ass ya da .ssa dosyası açmasını
+   * sağlar. Gizli bir <input type="file"> oluşturulur, tıklatılır ve seçilen dosya okunur.
+   */
   function pickSubtitleFile() {
     const fileInput = document.createElement('input');
     fileInput.type = 'file';
+    // accept: dosya seçicide yalnızca bu uzantılar listelenir
     fileInput.accept = '.srt,.vtt,.ass,.ssa,text/plain';
     fileInput.hidden = true;
     document.body.appendChild(fileInput);
     fileInput.addEventListener('change', async () => {
       const chosenFile = fileInput.files && fileInput.files[0];
+      // Geçici öğe işini bitirdi; sayfadan kaldırılır
       fileInput.remove();
       if (!chosenFile) return;
       try {
+        // Baytları oku, kodlamasını çöz (UTF-8, Windows-1254 ...), WebVTT'ye çevir
         const bytes = new Uint8Array(await chosenFile.arrayBuffer());
         const webVtt = Parsers.srtToVtt(Parsers.decodeSubtitleBytes(bytes));
-        // a file with no readable cue at all is some other kind of text file
+        // Okunabilir hiçbir cue içermeyen dosya ("-->" yok) başka türden bir metin dosyasıdır
         if (!webVtt.includes('-->')) throw new Error('No subtitle lines found in the file');
+        // Metinden bellekte bir dosya (Blob) ve ona işaret eden bir blob: adresi oluştur
         const url = URL.createObjectURL(new Blob([webVtt], { type: 'text/vtt' }));
         const item = currentItem();
         state.loadedSubtitle = { name: chosenFile.name, url, forPath: item && item.path };
@@ -455,7 +569,10 @@ const videoPlayer = (() => {
     fileInput.click();
   }
 
-  /** S key: subtitles off, or back on with the track that was showing last. */
+  /**
+   * S tuşu: altyazı açıksa kapatır; kapalıysa en son gösterilen parçayla yeniden açar.
+   * O parça bu videoda yoksa ilk tam parça ya da ilk yandaki dosya seçilir.
+   */
   function cycleSubtitles() {
     if (state.subtitleChoice !== 'off') {
       applySubtitle('off', true);
@@ -471,7 +588,7 @@ const videoPlayer = (() => {
       return;
     }
     let choice = state.lastSubtitleChoice;
-    // a choice left over from the video before may not exist in this one
+    // Önceki videodan kalan seçim bu videoda bulunmayabilir
     const existsHere =
       trackInfo.subs.some((track) => track.n === choice) ||
       trackInfo.sidecars.some((sidecar) => sidecarChoice(sidecar) === choice);
@@ -485,11 +602,15 @@ const videoPlayer = (() => {
     else applySubtitle(choice, true);
   }
 
-  // ---------------------------------------------------------------- chapters
+  // ---------------------------------------------------------------- bölümler (chapters)
 
+  // Videonun bölüm listesi (MKV / MP4 dosyalarından okunur): { name, start } öğeleri
   const chapters = () => (state.trackInfo && state.trackInfo.chapters) || [];
 
-  /** @returns {number} the index of the chapter being played, or -1 before the first one */
+  /**
+   * Oynatılan bölümün sırası: başlangıcı o anki konumdan önce olan son bölüm.
+   * @returns {number} bölümün sırası; ilk bölümden önceyse -1
+   */
   function currentChapterIndex() {
     let chapterIndex = -1;
     chapters().forEach((chapter, index) => {
@@ -499,8 +620,8 @@ const videoPlayer = (() => {
   }
 
   /**
-   * Jumps to the next or previous chapter; without chapters, skips 90 seconds.
-   * @param {number} direction 1 or -1
+   * Sonraki ya da önceki bölüme atlar; video bölümsüzse 90 saniye atlar.
+   * @param {number} direction ileri için 1, geri için -1
    */
   function jumpChapter(direction) {
     const chapterList = chapters();
@@ -518,7 +639,8 @@ const videoPlayer = (() => {
     if (direction > 0) {
       targetIndex++;
     } else {
-      // a few seconds into a chapter, "previous" restarts it; otherwise it goes one back
+      // Bölümün ilk 3 saniyesi geçtiyse "önceki" bölümü baştan başlatır; geçmediyse bir
+      // önceki bölüme gider (müzik çalarlardaki "önceki parça" gibi)
       const secondsIntoChapter =
         targetIndex >= 0 ? video.currentTime - chapterList[targetIndex].start : 0;
       if (secondsIntoChapter <= 3) targetIndex--;
@@ -527,14 +649,16 @@ const videoPlayer = (() => {
     if (targetIndex < 0) {
       video.currentTime = 0;
     } else {
+      // +0.01: kayan nokta yuvarlaması yüzünden bir önceki bölümde kalmamak için
       video.currentTime = chapterList[targetIndex].start + 0.01;
       showToast(chapterList[targetIndex].name || `Chapter ${targetIndex + 1}`, 1200);
     }
     showOsd();
   }
 
-  // ---------------------------------------------------------------- options menu
+  // ---------------------------------------------------------------- seçenekler menüsü
 
+  /** Seçenekler menüsünü kapatır ve içeriğini temizler. */
   function closeMenu() {
     state.menu = null;
     menuElement.hidden = true;
@@ -542,10 +666,12 @@ const videoPlayer = (() => {
   }
 
   /**
-   * @param {string} kind 'main', 'subtitles' or 'chapters'
-   * @param {string} title
+   * Seçenekler menüsünü (ya da bir alt menüyü) açar.
+   * @param {string} kind menünün türü: 'main', 'subtitles' ya da 'chapters'
+   * @param {string} title menünün başlığı
    * @param {Array<{label: string, value?: string, isOn?: boolean, run: Function}>} items
-   * @param {number} [focusedIndex]
+   *   menü satırları
+   * @param {number} [focusedIndex] başlangıçta vurgulu satır
    */
   function openMenu(kind, title, items, focusedIndex = 0) {
     state.menu = { kind, title, items, focusedIndex: Math.max(0, focusedIndex) };
@@ -553,6 +679,10 @@ const videoPlayer = (() => {
     showOsd();
   }
 
+  /**
+   * Açık menüyü çizer: her satır için index.html'deki "player-menu-item-template" şablonu
+   * kopyalanır; yazı, sağdaki değer ve (varsa) açık / kapalı noktası doldurulur.
+   */
   function renderMenu() {
     const menu = state.menu;
     if (!menu) return;
@@ -574,12 +704,20 @@ const videoPlayer = (() => {
     menuElement.hidden = false;
   }
 
+  /** Menüde vurgulu satırın işini çalıştırır (Enter ya da tıklama). */
   function activateMenuItem() {
     const item = state.menu && state.menu.items[state.menu.focusedIndex];
     if (item && item.run) item.run();
   }
 
+  /**
+   * Ana seçenekler menüsünün satırlarını o anki duruma göre kurar. Bazı satırlar yalnızca
+   * anlamlı olduğunda eklenir: birden çok ses parçası varsa "Audio", bölüm varsa
+   * "Chapters", kuyrukta sonraki video varsa "Next episode".
+   * @returns {object[]} menü satırları
+   */
   function buildMainMenuItems() {
+    // Parça bilgisi henüz okunmadıysa boş listelerle devam et
     const trackInfo = state.trackInfo || { subs: [], audio: [], chapters: [] };
     const items = [
       {
@@ -591,6 +729,8 @@ const videoPlayer = (() => {
       },
       { label: 'Subtitles', value: currentSubtitleName(), run: openSubtitlesMenu },
     ];
+    // Tarayıcılar video içindeki ses parçaları arasında geçiş yapamaz; satır yalnızca
+    // hangi dillerin bulunduğunu gösterir ve seçilince nedenini açıklar
     if (trackInfo.audio.length > 1) {
       items.push({
         label: 'Audio',
@@ -611,6 +751,7 @@ const videoPlayer = (() => {
     }
     items.push(
       {
+        // Hız: SPEEDS listesinde döngüsel ilerler; sarma sürerken hız sarmaya aittir
         label: 'Speed',
         value: `${state.speed}×`,
         run: () => {
@@ -620,6 +761,7 @@ const videoPlayer = (() => {
         },
       },
       {
+        // Görüntü: "fill-screen" sınıfı CSS'te object-fit: cover yapar (kenarlar kırpılır)
         label: 'Picture',
         value: state.zoom === 'fit' ? 'Fit to screen' : 'Fill screen',
         run: () => {
@@ -629,6 +771,7 @@ const videoPlayer = (() => {
         },
       },
       {
+        // Altyazı boyutu bir ayardır: localStorage'a kaydedilir (Update) ve hemen uygulanır
         label: 'Subtitle size',
         value: getSetting('subtitleSize') === 'large' ? 'Large' : 'Normal',
         run: async () => {
@@ -644,6 +787,7 @@ const videoPlayer = (() => {
         isOn: Boolean(document.fullscreenElement),
         run: () => {
           toggleFullscreen();
+          // Tarayıcının tam ekrana geçmesi biraz sürer; değer ondan sonra okunur
           setTimeout(refreshMainMenu, 300);
         },
       },
@@ -660,11 +804,13 @@ const videoPlayer = (() => {
         label: 'Next episode',
         run: () => {
           closeMenu();
+          // Geçmeden önce bu videonun kaldığı yeri kaydet
           saveResume();
           loadItem(state.index + 1);
         },
       });
     }
+    // İzlendi olarak işaretle: hasEnded = true olunca saveResume { t: 0, done: true } yazar
     items.push({
       label: 'Mark as watched and stop',
       run: async () => {
@@ -684,11 +830,18 @@ const videoPlayer = (() => {
     return items;
   }
 
+  /**
+   * Ana seçenekler menüsünü açar.
+   * @param {number} [focusedIndex] başlangıçta vurgulu satır
+   */
   function openMainMenu(focusedIndex = 0) {
     openMenu('main', 'Options', buildMainMenuItems(), focusedIndex);
   }
 
-  /** Rebuilds the main menu after one of its values changed, keeping the highlight. */
+  /**
+   * Bir değeri değişen ana menüyü, vurguyu yerinde tutarak yeniden kurar. Kullanıcı o
+   * sırada başka bir alt menüye geçtiyse hiçbir şey yapmaz.
+   */
   function refreshMainMenu() {
     if (!state.menu || state.menu.kind !== 'main') return;
     const items = buildMainMenuItems();
@@ -697,13 +850,21 @@ const videoPlayer = (() => {
     renderMenu();
   }
 
+  /**
+   * Altyazı menüsünü açar. Sıra: Off, videonun yanındaki dosyalar, video içindeki parçalar,
+   * elle açılmış dosya, "Open a subtitle file…". Gerekirse ikinci sıraya bir açıklama
+   * satırı eklenir (dosya hâlâ okunuyor / resim altyazıları gösterilemez / hiç altyazı yok).
+   * Seçili olan satır noktayla işaretlenir ve menü o satırda açılır.
+   */
   function openSubtitlesMenu() {
     const trackInfo = state.trackInfo || { subs: [], sidecars: [], pictureSubtitleCount: 0 };
+    // Bir seçim için menü işi üreten fonksiyon (closure): uygula ve menüyü kapat
     const choose = (choice) => () => {
       applySubtitle(choice, true);
       closeMenu();
     };
     const items = [{ label: 'Off', isOn: state.subtitleChoice === 'off', run: choose('off') }];
+    // Yandaki dosyalar: sağda biçimleri yazar ("SRT FILE", "ASS FILE")
     for (const sidecar of trackInfo.sidecars) {
       items.push({
         label: sidecarLabel(sidecar),
@@ -712,6 +873,7 @@ const videoPlayer = (() => {
         run: choose(sidecarChoice(sidecar)),
       });
     }
+    // Video içindeki parçalar: sağda türleri yazar ("SRT", "ASS")
     for (const track of trackInfo.subs) {
       items.push({
         label: subtitleLabel(track),
@@ -741,10 +903,12 @@ const videoPlayer = (() => {
     });
     const hasNothingToShow =
       trackInfo.subs.length === 0 && trackInfo.sidecars.length === 0 && !state.loadedSubtitle;
+    // splice(1, 0, satır): "Off"un hemen altına, hiçbir şey silmeden bir satır ekler
     if (!state.trackInfo) {
       items.splice(1, 0, { label: 'Still reading the file…', run: () => {} });
     } else if (trackInfo.pictureSubtitleCount > 0) {
-      // Blu-ray and DVD subtitles are pictures, which only a real player can draw
+      // Blu-ray ve DVD altyazıları metin değil resimdir; onları yalnızca gerçek bir
+      // oynatıcı çizebilir, tarayıcının <track> öğesi çizemez
       const count = trackInfo.pictureSubtitleCount;
       const note = `${pluralize(count, 'picture subtitle track')} (PGS / VobSub)`;
       const explain = () =>
@@ -764,6 +928,10 @@ const videoPlayer = (() => {
     );
   }
 
+  /**
+   * Bölümler menüsünü açar: her bölüm adı ve başlangıç zamanıyla; oynatılan bölüm işaretli.
+   * Bir bölüm seçilince oraya atlanır.
+   */
   function openChaptersMenu() {
     const items = chapters().map((chapter, index) => ({
       label: chapter.name || `Chapter ${index + 1}`,
@@ -778,15 +946,23 @@ const videoPlayer = (() => {
     openMenu('chapters', 'Chapters', items, currentChapterIndex());
   }
 
-  // ---------------------------------------------------------------- playback
+  // ---------------------------------------------------------------- oynatma
 
+  /** Oynat / duraklat. */
   function togglePlayback() {
     if (video.paused) playMedia(video);
     else video.pause();
   }
 
-  /** Starts the video at a queue position, offering to resume where it was stopped. */
+  /**
+   * Kuyruktaki bir konumdaki videoyu başlatır; video daha önce yarıda bırakıldıysa
+   * kaldığı yerden devam etmeyi önerir.
+   * Kaldığı yer localStorage'dan yüklenen resume nesnesinden okunur (Read): kayıt varsa
+   * (null kontrolü), izlenmemişse ve 30 saniyeden ilerideyse bir ileti kutusu sorulur.
+   * @param {number} queueIndex kuyruk konumu
+   */
   async function loadItem(queueIndex) {
+    // Önceki videodan kalan durumu sıfırla
     state.index = queueIndex;
     state.hasEnded = false;
     state.scanSpeed = 0;
@@ -794,15 +970,18 @@ const videoPlayer = (() => {
     state.subtitleChoice = 'off';
     closeMenu();
     const item = currentItem();
+    // Göstergedeki ad ve dizi adı
     selectElement('#osd-name').textContent = item.label;
     selectElement('#osd-series').textContent = item.series || '';
     clearSubtitleTracks();
     applySubtitleSize();
+    // Kaynağı ayarla ve yüklemeyi başlat
     video.src = mediaSource.urlFor(item.file);
     video.load();
     video.playbackRate = state.speed;
 
-    // subtitle tracks and chapters are read from the file while the video starts
+    // Altyazı parçaları ve bölümler, video başlarken dosyadan arka planda okunur.
+    // Okuma bitince hâlâ aynı video oynuyorsa altyazı otomatik seçilir (announce: false)
     mediaSource
       .loadTracks(item.file)
       .then((trackInfo) => {
@@ -815,6 +994,7 @@ const videoPlayer = (() => {
     const resumePoint = appState.resume[item.path];
     let startAt = 0;
     if (resumePoint && !resumePoint.done && resumePoint.t > 30) {
+      // Yanıt beklenir (await); bu sırada video yüklenmeye devam eder
       const answer = await showDialog({
         title: 'Resume playback',
         text: `${item.label}\nYou stopped at ${formatTime(resumePoint.t)}.`,
@@ -822,8 +1002,11 @@ const videoPlayer = (() => {
       });
       if (answer === 0) startAt = resumePoint.t;
     }
+    // Soru açıkken kullanıcı başka videoya geçtiyse bu çağrının işi bitmiştir
     if (currentItem() !== item) return;
     if (startAt > 0) {
+      // readyState >= 1: üst veri (süre) yüklendi, konum hemen ayarlanabilir; yüklenmediyse
+      // "loadedmetadata" olayı beklenir ({ once: true }: dinleyici bir kez çalışıp kalkar)
       if (video.readyState >= 1) video.currentTime = startAt;
       else
         video.addEventListener(
@@ -838,10 +1021,16 @@ const videoPlayer = (() => {
     showOsd();
   }
 
-  /** Scanning: playing fast forward, or stepping backwards, while Left / Right is held. */
+  /**
+   * Sarma: sol / sağ ok basılı tutulurken ileri hızlı oynatma ya da geriye adım adım
+   * atlama. 250 ms'de bir çalışan bir zamanlayıcı hızı artırır ve geri sarmada konumu
+   * küçük adımlarla geri alır.
+   * @param {number} direction ileri için 1, geri için -1
+   */
   function startScan(direction) {
     state.scanDirection = direction;
     state.scanSpeed = 2;
+    // Sarma bitince video eski durumuna (oynuyor / duraklatılmış) döner
     state.wasPlayingBeforeScan = !video.paused;
     state.scanStartedAt = Date.now();
     if (direction > 0) {
@@ -851,7 +1040,8 @@ const videoPlayer = (() => {
       video.pause();
     }
     state.scanTimer = setInterval(() => {
-      // the longer the key is held, the faster: 2x, 4x after two seconds, 8x after four
+      // Tuş ne kadar uzun tutulursa o kadar hızlı: 2x, iki saniye sonra 4x, dört saniye
+      // sonra 8x
       const heldFor = Date.now() - state.scanStartedAt;
       let wantedSpeed = 2;
       if (heldFor > 4000) wantedSpeed = 8;
@@ -860,7 +1050,8 @@ const videoPlayer = (() => {
         state.scanSpeed = wantedSpeed;
         if (direction > 0) video.playbackRate = Math.min(wantedSpeed, 16);
       }
-      // browsers cannot play backwards, so rewind is a series of small jumps
+      // Tarayıcılar videoyu geriye doğru oynatamaz (negatif playbackRate desteklenmez);
+      // bu yüzden geri sarma bir dizi küçük atlamadır: her 250 ms'de hız x 0.25 saniye
       if (direction < 0)
         video.currentTime = Math.max(0, video.currentTime - state.scanSpeed * 0.25);
       paintOsd();
@@ -869,6 +1060,7 @@ const videoPlayer = (() => {
     showOsd();
   }
 
+  /** Sarmayı bitirir: zamanlayıcıyı durdurur, normal hıza ve önceki oynatma durumuna döner. */
   function stopScan() {
     if (!state.scanSpeed) return;
     clearInterval(state.scanTimer);
@@ -880,7 +1072,11 @@ const videoPlayer = (() => {
     showOsd();
   }
 
-  /** Stops the video, saves the resume point and goes back to the screen underneath. */
+  /**
+   * Videoyu durdurur, kaldığı yeri kaydeder ve alttaki ekrana döner. Ekran yeniden
+   * çizilir (rerenderCurrentScreen): böylece bölüm listesindeki izlendi işaretleri
+   * localStorage'daki yeni kayda göre hemen güncellenir.
+   */
   async function close() {
     if (!state.isOpen) return;
     stopScan();
@@ -888,6 +1084,7 @@ const videoPlayer = (() => {
     state.isOpen = false;
     playerElement.hidden = true;
     video.pause();
+    // Kaynağı bırak: tarayıcı dosyayı okumayı ve bellekte tutmayı bıraksın
     video.removeAttribute('src');
     video.load();
     clearSubtitleTracks();
@@ -897,13 +1094,17 @@ const videoPlayer = (() => {
   }
 
   /**
-   * Opens the player on a list of videos.
+   * Oynatıcıyı bir video listesiyle açar.
    * @param {Array<{file: object, path: string, label: string, series: string}>} queue
-   * @param {number} startIndex which one to start with
+   *   oynatılacak videolar
+   * @param {number} startIndex hangisiyle başlanacağı
    */
   async function open(queue, startIndex) {
     const firstItem = queue[startIndex];
     if (!firstItem) return;
+    // "The roast" ayarı: tepki videosu, kutu açılışı, "top 10" gibi adlarda şakacı bir
+    // onay sorusu sorulur (örnek alınan Neptune uygulamasından gelen bir espri).
+    // \b sözcük sınırı: "reaction" başka bir sözcüğün parçası olarak eşleşmez
     const REACTION_VIDEO = /\b(reaction|reacts?|unboxing|gone wrong|top ?\d+|prank|mukbang)\b/i;
     if (getSetting('roast') && REACTION_VIDEO.test(firstItem.file.name)) {
       const answer = await showDialog({
@@ -914,19 +1115,25 @@ const videoPlayer = (() => {
       });
       if (answer !== 0) return;
     }
+    // Video açılırken müzik duraklatılır (ikisi üst üste çalmasın)
     musicPlayer.audio.pause();
     state.queue = queue;
-    state.rememberedSubtitle = null; // a new queue starts from the saved preferences again
+    // Yeni bir kuyruk, kayıtlı tercihlerden (ayarlardan) yeniden başlar
+    state.rememberedSubtitle = null;
     state.lastSubtitleChoice = null;
     state.isOpen = true;
     playerElement.hidden = false;
     keyLegend.hidden = true;
+    // Müzik denetimleri oynatıcının altında gizlenir
     updateNowPlayingBar();
     loadItem(startIndex);
   }
 
-  // ---------------------------------------------------------------- video and mouse events
+  // ---------------------------------------------------------------- video ve fare olayları
 
+  // "timeupdate" oynatma sırasında saniyede birkaç kez gelir: göstergeyi günceller ve
+  // son kayıttan bu yana 5 saniye geçtiyse kaldığı yeri localStorage'a yazar. Sararken
+  // kaydedilmez (konum hızla değişiyor, ara konumlar anlamsız)
   video.addEventListener('timeupdate', () => {
     paintOsd();
     const dueForSave = Date.now() - state.lastSavedAt > RESUME_SAVE_INTERVAL_MS;
@@ -934,6 +1141,8 @@ const videoPlayer = (() => {
   });
   video.addEventListener('play', paintOsd);
   video.addEventListener('pause', paintOsd);
+  // Video bitince "izlendi" kaydedilir; "Play next episode automatically" ayarı açıksa ve
+  // kuyrukta sonraki varsa ona geçilir, yoksa oynatıcı kapanır
   video.addEventListener('ended', async () => {
     state.hasEnded = true;
     await saveResume();
@@ -941,6 +1150,8 @@ const videoPlayer = (() => {
       loadItem(state.index + 1);
     else close();
   });
+  // Oynatma hatası (genellikle tarayıcıda codec yok): nedeni ve çözümü açıklayan bir ileti
+  // gösterilir. Kapatırken src kaldırıldığında da "error" gelir; oynatıcı kapalıysa yok sayılır
   video.addEventListener('error', async () => {
     if (!state.isOpen) return;
     const item = currentItem();
@@ -955,8 +1166,12 @@ const videoPlayer = (() => {
     else close();
   });
 
+  // Fare hareketi göstergeyi açar; videoya tıklamak oynat / duraklat, çift tıklamak tam
+  // ekran yapar; tekerlek ses düzeyini değiştirir. passive: true, tarayıcıya bu dinleyicinin
+  // kaydırmayı engellemeyeceğini söyler (daha akıcı kaydırma)
   playerElement.addEventListener('mousemove', showOsd);
   playerElement.addEventListener('click', (event) => {
+    // Yalnızca videonun kendisine tıklama sayılır (gösterge düğmeleri değil)
     if (event.target !== video) return;
     togglePlayback();
     showOsd();
@@ -967,12 +1182,15 @@ const videoPlayer = (() => {
   playerElement.addEventListener('wheel', (event) => changeVolume(event.deltaY < 0 ? 5 : -5), {
     passive: true,
   });
+  // İlerleme çubuğuna tıklamak o noktaya atlar (tıklamanın çubuktaki oranı x süre)
   selectElement('.osd-bar').addEventListener('click', (event) => {
     const bar = event.currentTarget.getBoundingClientRect();
     if (video.duration)
       video.currentTime = (video.duration * (event.clientX - bar.left)) / bar.width;
     showOsd();
   });
+  // Gösterge düğmeleri. stopPropagation: tıklama yukarıdaki oynatıcı öğesine kabarcıklanıp
+  // videoyu da duraklatmasın
   selectElement('#osd-subtitles-button').addEventListener('click', (event) => {
     event.stopPropagation();
     openSubtitlesMenu();
@@ -986,8 +1204,8 @@ const videoPlayer = (() => {
     event.stopPropagation();
     close();
   });
-  // event delegation: the menu list is filled again every time the menu changes, so it is the
-  // list that listens, not each row
+  // Olay yetkilendirme: menü listesi her değişimde yeniden doldurulur; bu yüzden dinleyen
+  // her satır değil, listenin kendisidir
   delegateItemEvents(menuList, {
     onHover: (index) => {
       if (!state.menu || state.menu.focusedIndex === index) return;
@@ -995,16 +1213,22 @@ const videoPlayer = (() => {
       renderMenu();
     },
     onClick: (index, event) => {
-      event.stopPropagation(); // the click must not reach the video and pause it
+      event.stopPropagation(); // tıklama videoya ulaşıp onu duraklatmamalı
       if (!state.menu) return;
       state.menu.focusedIndex = index;
       activateMenuItem();
     },
   });
 
-  // ---------------------------------------------------------------- keys
+  // ---------------------------------------------------------------- tuşlar
 
-  /** Keys while the options menu is open. Every key is taken so nothing reaches the video. */
+  /**
+   * Seçenekler menüsü açıkken tuşlar. Her tuş alınır (true döner), böylece hiçbiri
+   * videoya ulaşmaz. Yukarı / aşağı döngüsel gezer; Enter / boşluk / sağ seçer;
+   * Geri / sol / O / I bir üst menüye döner ya da menüyü kapatır.
+   * @param {string} keyName tuşun kısa adı
+   * @returns {boolean} her zaman true
+   */
   function handleMenuKey(keyName) {
     const menu = state.menu;
     switch (keyName) {
@@ -1023,7 +1247,8 @@ const videoPlayer = (() => {
       case 'left':
       case 'o':
       case 'i':
-        // a submenu goes back to the main menu, with the highlight on the entry it came from
+        // Alt menü, vurgu geldiği satırda (Subtitles = 1, Chapters = 2) olacak biçimde ana
+        // menüye döner
         if (menu.kind === 'main') closeMenu();
         else openMainMenu(menu.kind === 'subtitles' ? 1 : 2);
         return true;
@@ -1035,7 +1260,13 @@ const videoPlayer = (() => {
     return true;
   }
 
-  /** Left / Right: a tap seeks 10 seconds (on key up), holding the key scans. */
+  /**
+   * Sol / sağ ok: kısa basış 10 saniye atlar (tuş bırakılınca, handleKeyUp'ta); basılı
+   * tutmak sarmayı başlatır. Basılı tutulan tuş, tarayıcının tekrar eden keydown
+   * olaylarından (event.repeat) anlaşılır.
+   * @param {string} keyName 'left' ya da 'right'
+   * @param {KeyboardEvent|{repeat: boolean}} [event] tuş olayı
+   */
   function handleSeekKey(keyName, event) {
     if (event && event.repeat) {
       const heldLongEnough =
@@ -1043,18 +1274,24 @@ const videoPlayer = (() => {
       if (!state.scanSpeed && heldLongEnough) startScan(keyName === 'right' ? 1 : -1);
       return;
     }
+    // İlk basış: hangi tuşun ne zaman basıldığını not et
     state.heldKey = keyName;
     state.heldSince = Date.now();
   }
 
   /**
-   * @param {string} keyName
-   * @param {KeyboardEvent|{repeat: boolean}} [event]
-   * @returns {boolean} true when the key was used
+   * Oynatıcı açıkken bütün tuşlar buraya gelir (input.js). Menü açıksa tuş menüye gider.
+   * Tuşlar: Geri kapatır, Enter / boşluk oynat-duraklat, sol / sağ atla-sar, yukarı / O
+   * menü, + / - ses, < / > bölüm, N / P sonraki / önceki video, M sessiz, S / C altyazı,
+   * F tam ekran, H tuş açıklaması.
+   * @param {string} keyName tuşun kısa adı
+   * @param {KeyboardEvent|{repeat: boolean}} [event] tuş olayı
+   * @returns {boolean} tuş kullanıldıysa true
    */
   function handleKey(keyName, event) {
     if (state.menu) return handleMenuKey(keyName);
     switch (keyName) {
+      // Tuş açıklaması açıksa Geri önce onu kapatır
       case 'back':
         if (!keyLegend.hidden) keyLegend.hidden = true;
         else close();
@@ -1101,6 +1338,7 @@ const videoPlayer = (() => {
           loadItem(state.index + 1);
         }
         return true;
+      // Önceki: 5 saniyeden fazla oynadıysa başa sar, değilse önceki videoya geç
       case 'p':
       case 'prev':
       case 'pgup':
@@ -1134,7 +1372,11 @@ const videoPlayer = (() => {
     }
   }
 
-  /** Releasing Left / Right ends a scan, or completes a tap with a 10 second seek. */
+  /**
+   * Sol / sağ oku bırakmak sarmayı bitirir ya da kısa basışı 10 saniyelik atlamayla
+   * tamamlar.
+   * @param {string} keyName bırakılan tuşun kısa adı
+   */
   function handleKeyUp(keyName) {
     if (keyName !== 'left' && keyName !== 'right') return;
     if (state.scanSpeed) {
@@ -1148,5 +1390,6 @@ const videoPlayer = (() => {
     state.heldKey = null;
   }
 
+  // Dışarıya açılan arayüz
   return { isOpen: () => state.isOpen, open, close, handleKey, handleKeyUp };
 })();

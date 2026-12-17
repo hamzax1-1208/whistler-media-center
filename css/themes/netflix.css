@@ -1,8 +1,19 @@
-/* Netflix theme — black, red, rows of 16:9 cards, a hero that shows whatever is focused.
-   This theme drops the 1024x768 canvas and lets the page go fluid.
-   Every rule is scoped to body[data-theme='netflix'], so the file does nothing in other themes. */
+/* =============================================================================================
+   Netflix teması (css/themes/netflix.css)
+   =============================================================================================
+   Siyah, kırmızı, 16:9 kart sıraları ve odaktaki öğeyi büyük bir arka plan resmiyle
+   gösteren bir "hero" alanı: bugünün yayın servislerinin görünümü. Diğer iki tema 2001-2002
+   masaüstünü taklit ederken bu tema, aynı uygulamanın modern bir arayüzle nasıl
+   görüneceğini gösterir.
+   Bu tema 1024x768 tuvali bırakır ve sayfayı akışkan (fluid) yapar: sahne ölçeklenmez,
+   bütün pencereyi kaplar; boyutlar vw / vh (pencere genişliği / yüksekliği yüzdesi) ile
+   verilir. Ekranın parçaları mutlak konum yerine dikey bir flex sütununda sıralanır:
+     üst menü (modlar) -> hero (başlık + arka plan resmi) -> kartlar / satırlar -> durum
+   Her kural body[data-theme='netflix'] ile sınırlıdır; dosya diğer temalarda hiçbir şey yapmaz. */
 @layer themes {
-  /* ---------------------------------------------------------------- variables and page frame */
+  /* ---------------------------------------------------------------- değişkenler ve sayfa çerçevesi
+     Temel değişkenlerin Netflix değerleri: koyu gri zemin (#141414), kart grisi, açık gri
+     yazılar. Levhalar saydam; odak "jeli" ve "yeşil" vurgu rengi Netflix kırmızısıdır. */
 
   body[data-theme='netflix'] {
     --era: 'Helvetica Neue', Helvetica, Arial, sans-serif;
@@ -15,11 +26,13 @@
     --slab: transparent;
     --slab-edge: transparent;
     --slab-hover: rgba(255, 255, 255, 0.08);
+    /* Jel düz kırmızı: tek renkli bir gradyan (--gel bir gradyan beklenen yerlerde kullanılır) */
     --gel: linear-gradient(to bottom, #e50914, #e50914);
     --gel-edge: #e50914;
     --green: #e50914;
     background: var(--bg);
   }
+  /* Arka plan düz koyu gri; perde çizgileri ve Bliss tepesi gizli */
   body[data-theme='netflix'] #backdrop {
     background: var(--bg);
   }
@@ -27,6 +40,7 @@
   body[data-theme='netflix'] #backdrop .backdrop-hill {
     display: none;
   }
+  /* Sahne bütün pencereyi kaplar, ölçeklenmez (ortalama ve ölçek transform'u kaldırılır) */
   body[data-theme='netflix'] #stage {
     left: 0;
     top: 0;
@@ -34,6 +48,7 @@
     height: 100vh;
     transform: none;
   }
+  /* Ekran dikey bir flex sütunudur; ekran geçişi kayma yerine yalnızca belirme (0.25 sn) */
   body[data-theme='netflix'] .screen {
     display: flex;
     flex-direction: column;
@@ -49,7 +64,9 @@
       opacity: 1;
     }
   }
-  /* every part of a screen joins the column; the semantic wrappers have no box of their own */
+  /* bir ekranın her parçası sütuna katılır (mutlak konum kaldırılır); anlamsal sarmalayıcıların
+     (header, nav, footer) kendi kutuları yoktur (display: contents, bkz. style.css), bu yüzden
+     onların çocukları da doğrudan sütunun öğeleridir. Sıra order özellikleriyle verilir */
   body[data-theme='netflix'] .screen > *,
   body[data-theme='netflix'] .screen-header > *,
   body[data-theme='netflix'] .screen-nav > *,
@@ -57,6 +74,7 @@
   body[data-theme='netflix'] .now-playing > * {
     position: static;
   }
+  /* Bu temada olmayan parçalar: filigran, cihaz silüeti, site başlığı, Luna parçaları */
   body[data-theme='netflix'] .watermark,
   body[data-theme='netflix'] .home-ghost,
   body[data-theme='netflix'] #site-header,
@@ -64,7 +82,8 @@
   body[data-theme='netflix'] .start-footer {
     display: none;
   }
-  /* undo the 2002 base geometry this theme does not share */
+  /* temel dosyadaki 2002 geometrisinin bu temanın paylaşmadığı kısımlarını geri al
+     (sabit yükseklikler, renkli karo zeminleri, yuvarlak köşeler, kalın yazılar) */
   body[data-theme='netflix'] .tile {
     height: auto;
     padding: 0;
@@ -106,6 +125,8 @@
   body[data-theme='netflix'] .slab {
     border-radius: 0;
   }
+  /* Sol üstteki kırmızı logo: HTML'de bir öğe değil, her ekranın ::after sözde öğesi.
+     Kalın, sıkışık harfler (Arial Black, harf aralığı -1 piksel) ve koyu kırmızı gölge */
   body[data-theme='netflix'] .screen::after {
     content: 'WHISTLER';
     position: absolute;
@@ -121,7 +142,11 @@
     pointer-events: none;
   }
 
-  /* top nav = the modes column */
+  /* üst menü = mod sütunu
+     Soldaki mod listesi üstte yatay bir menü çubuğu olur. Sol dolgu logoya yer bırakır
+     (4vw + 160 piksel). Zemin yukarıdan aşağı saydamlaşan siyah: altındaki hero resminin
+     üstünde menü yazıları okunur. z-index 3: hero'nun (negatif kenar boşluğuyla menünün
+     altına kayar) üstünde kalır. */
   body[data-theme='netflix'] .mode-list {
     order: 0;
     display: flex;
@@ -148,6 +173,7 @@
     border-radius: 3px;
     background: transparent;
   }
+  /* Seçili mod noktası adın yanında küçük kırmızı bir nokta */
   body[data-theme='netflix'] .mode-list .mode-item .mode-dot {
     position: static;
     width: 6px;
@@ -162,6 +188,7 @@
   body[data-theme='netflix'] .mode-list .mode-item:hover {
     background: var(--slab-hover);
   }
+  /* Odaktaki menü öğesi beyaz zemin üzerinde siyah kalın yazı */
   body[data-theme='netflix'] .mode-list .mode-item.is-focused,
   body[data-theme='netflix'] .mode-list .mode-item.is-focused:hover {
     background: #fff;
@@ -169,6 +196,7 @@
     font-weight: bold;
     text-shadow: none;
   }
+  /* Bölüm etiketi, menü çubuğunun altında küçük, soluk, aralıklı harflerle */
   body[data-theme='netflix'] .section-label {
     order: 1;
     position: absolute;
@@ -179,7 +207,11 @@
     letter-spacing: 3px;
   }
 
-  /* hero */
+  /* hero
+     Başlık bloğu, pencere yüksekliğinin %36'sı kadar (en az 200 piksel) bir alandır; başlık
+     ve alt başlık alt kenara yaslanır. margin-top: -68px menü çubuğunun altına kayar, böylece
+     resim ekranın en üstünden başlar. Üç katman: ::before odaktaki öğenin resmi (--hero),
+     ::after resmi alttan ve soldan zemine karıştıran iki gradyan, en üstte yazılar. */
   body[data-theme='netflix'] .title-block {
     order: 1;
     flex: 0 0 auto;
@@ -195,6 +227,8 @@
     margin-top: -68px;
     background: #000;
   }
+  /* Odaktaki öğenin resmi: alanı kaplar (cover), dikeyde %25 noktasına hizalı (yüzler ve
+     kapakların üst kısmı görünür), %55 opaklık. --hero yoksa resim yok */
   body[data-theme='netflix'] .title-block::before {
     content: '';
     position: absolute;
@@ -203,6 +237,7 @@
     opacity: 0.55;
     transition: opacity 0.3s;
   }
+  /* Karartma: alttan zemin rengine (kartlara yumuşak geçiş) ve soldan koyuya (yazı okunur) */
   body[data-theme='netflix'] .title-block::after {
     content: '';
     position: absolute;
@@ -211,6 +246,7 @@
       linear-gradient(to top, var(--bg) 0%, rgba(20, 20, 20, 0.2) 45%, rgba(20, 20, 20, 0) 100%),
       linear-gradient(to right, rgba(20, 20, 20, 0.9) 0%, rgba(20, 20, 20, 0) 60%);
   }
+  /* Yazılar sözde öğelerin üstünde kalsın: konumlandırılmış öğe + z-index */
   body[data-theme='netflix'] .title-block .title-main,
   body[data-theme='netflix'] .title-block .title-sub {
     position: relative;
@@ -218,7 +254,7 @@
   }
   body[data-theme='netflix'] .title-block .title-main {
     font-size: 46px;
-    line-height: 1.2; /* room for descenders: "My Music" was losing the tail of its y */
+    line-height: 1.2; /* alt uzantılara yer: "My Music"in y harfinin kuyruğu kesiliyordu */
     font-weight: 900;
     letter-spacing: -1px;
     text-transform: none;
@@ -233,7 +269,9 @@
     max-width: 60vw;
   }
 
-  /* rows of cards */
+  /* kart sıraları
+     Izgara 6 eşit sütun; minmax(0, 1fr) uzun bir kart adının sütunu genişletmesini önler
+     (1fr tek başına içeriğin en küçük genişliğinden küçülmezdi). Kalan yüksekliği alır. */
   body[data-theme='netflix'] .tile-grid {
     order: 2;
     flex: 1 1 auto;
@@ -249,11 +287,14 @@
     align-content: start;
     overflow: hidden;
   }
+  /* Odak değişince kartın büyümesi 0.18 sn'lik bir geçişle olur */
   body[data-theme='netflix'] .tile {
     width: auto;
     min-width: 0;
     transition: transform 0.18s ease;
   }
+  /* Kart resmi 16:9; odakta beyaz kenarlık için şeffaf bir 2 piksellik kenarlık hep vardır
+     (odakta kenarlık eklenince kart boyutu zıplamaz) */
   body[data-theme='netflix'] .tile .tile-thumb {
     width: 100%;
     height: auto;
@@ -270,6 +311,7 @@
     inset: 0;
     gap: 1px;
   }
+  /* Odaktaki kart %8 büyür ve komşularının üstüne çıkar (z-index), altında derin bir gölge */
   body[data-theme='netflix'] .tile.is-focused {
     transform: scale(1.08);
     z-index: 2;
@@ -294,7 +336,9 @@
     color: #fff;
   }
 
-  /* lists */
+  /* listeler
+     Satırlar en çok 1100 piksel genişlikte (çok geniş ekranda satırlar okunmaz uzunlukta
+     olmasın); odaktaki satır koyu gri zeminli ve solunda 4 piksellik kırmızı çizgi. */
   body[data-theme='netflix'] .row-list {
     order: 2;
     flex: 1 1 auto;
@@ -342,6 +386,7 @@
     color: var(--text-faint);
   }
 
+  /* Sayfa göstergesi hero'nun sağ üst köşesinde */
   body[data-theme='netflix'] .paging {
     order: 3;
     position: absolute;
@@ -360,6 +405,7 @@
     padding: 20px 4vw;
     font-size: 18px;
   }
+  /* Durum satırı en sonda; margin-top: auto onu sütunun dibine iter */
   body[data-theme='netflix'] .status-line {
     order: 5;
     position: static;
@@ -377,7 +423,9 @@
     padding: 10px 4vw;
   }
 
-  /* start screen: who's watching? */
+  /* başlangıç ekranı: "Who's watching?" (profil seçimi ekranı gibi)
+     Menü girdileri ekranın ortasında yan yana, her biri 150x150 renkli bir "profil" karesi
+     ve altında adı. Saat sağ üstte küçük. */
   body[data-theme='netflix'] .clock {
     position: absolute;
     left: auto;
@@ -395,6 +443,7 @@
     color: var(--text-dim);
     margin: 0;
   }
+  /* Menü, ekranın tam ortasında (sol / üst %50 + translate(-50%, -50%)) */
   body[data-theme='netflix'] .start-menu {
     position: absolute;
     left: 50%;
@@ -404,6 +453,7 @@
     display: flex;
     gap: 2vw;
   }
+  /* Başlık yazısı menünün 80 piksel üstünde, yatayda ortalı (HTML'de değil, CSS içeriği) */
   body[data-theme='netflix'] .start-menu::before {
     content: "Who's watching?";
     position: absolute;
@@ -436,6 +486,8 @@
     align-items: center;
     justify-content: center;
   }
+  /* Her profil karesi farklı renkte bir köşegen gradyan: :nth-child(n) girdinin menüdeki
+     sırasını seçer (1. kırmızı, 2. mavi, 3. turuncu, 4. yeşil, 5. gri) */
   body[data-theme='netflix'] .start-menu .start-entry:nth-child(1) .start-entry-icon {
     background: linear-gradient(135deg, #e50914, #7a0308);
   }
@@ -464,6 +516,7 @@
     color: #fff;
     text-shadow: none;
   }
+  /* Odaktaki profilin karesi beyaz kenarlıklı, adı beyaz */
   body[data-theme='netflix'] .start-menu .start-entry.is-focused .start-entry-icon {
     border-color: #fff;
   }
@@ -472,7 +525,8 @@
     color: #fff;
   }
 
-  /* now playing */
+  /* şimdi çalıyor: solda kapak, sağında büyük kalın şarkı adı, sanatçı, spektrum, ilerleme
+     çubuğu ve süre; hepsi sola hizalı. Menü çubuğu ekranın üstünde sabit kalır */
   body[data-theme='netflix'] .now-playing-art {
     position: absolute;
     left: 4vw;
@@ -530,7 +584,9 @@
     top: 0;
   }
 
-  /* chrome */
+  /* çerçeve öğeleri
+     Hap, küçük "şimdi çalıyor" kutusu, bildirim, ileti kutusu, formlar ve oynatıcı menüsü
+     koyu gri / siyah zemin, beyaz yazı ve kırmızı vurgularla. */
   body[data-theme='netflix'] #transport {
     background: #222;
     border-color: #444;
@@ -552,9 +608,11 @@
     background: #222;
     border-top-color: #444;
   }
+  /* Küçük spektrumun yeşil çubukları renk tonu döndürülüp doygunlaştırılarak kırmızımsı olur */
   body[data-theme='netflix'] #now-playing-inset canvas {
     filter: hue-rotate(260deg) saturate(2);
   }
+  /* Bildirim beyaz kutu, siyah yazı */
   body[data-theme='netflix'] #toast {
     background: #fff;
     color: #000;
@@ -616,6 +674,7 @@
     background: var(--red);
     box-shadow: none;
   }
+  /* Video oynatıcı: ilerleme dolgusu ve tutamak kırmızı */
   body[data-theme='netflix'] #osd-fill {
     background: var(--red);
   }

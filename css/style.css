@@ -1,37 +1,54 @@
-/* Whistler Media Center — base stylesheet.
-   This file is the Media Center 2002 look and everything the three themes share.
+/* =============================================================================================
+   Whistler Media Center — temel stil dosyası (css/style.css)
+   =============================================================================================
+   Bu dosya Media Center 2002 görünümünü ve üç temanın ortak kullandığı her şeyi içerir.
+   2002 temasında (body[data-theme="2002"]) sayfa yalnızca bu dosyayla görünür; diğer iki
+   tema (Whistler ve Netflix) bunun üzerine kendi değişikliklerini ekler.
 
-   The three constants of that look:
-     1. a huge lowercase watermark of the section name; the content sits on it
-     2. the selection is a bright green gel
-     3. Trebuchet, because Segoe UI reads as the wrong decade
+   Bu görünümün üç sabiti:
+     1. bölüm adının dev, küçük harfli, soluk bir filigranı; içerik onun üzerinde durur
+     2. seçili öğe parlak yeşil bir "jel" ile gösterilir
+     3. yazı tipi Trebuchet; Segoe UI yanlış on yılı çağrıştırır (Vista sonrası)
 
-   The stylesheets are stacked as cascade layers, lowest first. A later layer always wins,
-   so a theme can restyle the base and the small-screen layout can rearrange any theme
-   without fighting over selector weight:
-     base       css/style.css               (this file)
+   Ekran tasarımı: her şey 1024x768 piksellik sabit bir "sahne" (#stage) üzerine mutlak
+   konumlarla yerleştirilir (orijinal kabuk da böyle çalışır). Sahne, pencere boyutuna göre
+   js/navigation.js'in hesapladığı --stage-scale ile bütün olarak büyütülüp küçültülür.
+   Yorumlarda geçen "Panel.TitlePanel", "Common.Button", "FS32" gibi adlar orijinal kabuğun
+   kaynak dosyasındaki (ehres.dll) öğe ve yazı tipi boyutu adlarıdır; ölçüler oradan alınmıştır.
+
+   Stil dosyaları basamaklı katmanlar (cascade layers, @layer) olarak üst üste dizilir, en alttaki
+   önce. Sonraki katman her zaman kazanır; böylece bir tema temeli, küçük ekran düzeni de
+   herhangi bir temayı seçici ağırlığı (specificity) yarışına girmeden yeniden düzenleyebilir:
+     base       css/style.css               (bu dosya)
      themes     css/themes/whistler.css, css/themes/netflix.css
      responsive css/responsive.css                                                  */
+/* Katmanların sırası burada bir kez bildirilir; dosyaların yüklenme sırası önemli değildir */
 @layer base, themes, responsive;
 
 @layer base {
-  /* ---------------------------------------------------------------- variables
-     Sizes and colours below come from the real shell (ehres.dll, build 5.1.2600.1106). */
+  /* ---------------------------------------------------------------- değişkenler
+     Aşağıdaki boyutlar ve renkler gerçek kabuktan alınmıştır (ehres.dll, sürüm 5.1.2600.1106).
+     CSS özel özellikleri (--ad) :root'ta tanımlanır, her yerde var(--ad) ile kullanılır;
+     temalar yalnızca bu değerleri değiştirerek bütün sayfanın renklerini değiştirebilir. */
   :root {
-    --stage-scale: 1; /* how much the 1024x768 stage is scaled; set from js/navigation.js */
+    --stage-scale: 1; /* 1024x768 sahnenin ölçeği; js/navigation.js ayarlar */
+    /* Yazı tipi yığını: Trebuchet yoksa benzer insancıl (humanist) yazı tipleri sırayla denenir */
     --era: 'Trebuchet MS', Trebuchet, 'Lucida Grande', 'DejaVu Sans', sans-serif;
-    /* the shell's palette, by its own constant names */
+    /* kabuğun renk paleti, kabuktaki kendi sabit adlarıyla */
     --offwhite: #f2f2f2;
     --lightblue: #b2d4f5;
     --mediumblue: #4f6eb9;
     --darkblue: #072053;
     --navyblue: #0f2d8b;
-    /* Common.Button.NoFocus / .Dormant: translucent blue slabs, not white */
+    /* Common.Button.NoFocus / .Dormant: yarı saydam mavi "levhalar" (slab), beyaz değil.
+       dormant = imleç içerik alanındayken soluk görünen sol sütun; edge = üst kenar çizgisi;
+       hover = fare üzerindeyken */
     --slab: rgba(67, 101, 191, 0.5);
     --slab-dormant: rgba(45, 73, 146, 0.5);
     --slab-edge: rgba(74, 114, 218, 0.47);
     --slab-hover: rgba(80, 118, 210, 0.58);
-    /* Common.Button.Focus: a soft gloss, bright in the top third, dark at the bottom edge. No hard break. */
+    /* Common.Button.Focus: yumuşak bir parlaklık; üst üçte birde parlak, alt kenarda koyu.
+       Keskin bir geçiş yok: orijinal bit eşlemden on noktada örneklenmiş renkler */
     --gel: linear-gradient(
       to bottom,
       #30ac32 0%,
@@ -47,17 +64,22 @@
     );
     --gel-edge: #55c354;
     --green: #3da33a;
+    /* Yazı renkleri: ana metin, soluk (ikincil) metin ve en soluk (durum satırı) metin */
     --text: var(--offwhite);
     --text-dim: var(--lightblue);
     --text-faint: #8fb0d8;
   }
 
-  /* ---------------------------------------------------------------- reset
-     The page is built from semantic elements (headings, paragraphs, lists, figures, buttons).
-     Their browser defaults are cleared here so that each component sets its own look. */
+  /* ---------------------------------------------------------------- sıfırlama
+     Sayfa anlamsal öğelerden (başlıklar, paragraflar, listeler, figürler, düğmeler) kurulur.
+     Bu öğelerin tarayıcıdaki varsayılan görünümleri (kenar boşlukları, madde işaretleri,
+     düğme çerçevesi) burada silinir; böylece her bileşen kendi görünümünü kendisi belirler. */
+  /* border-box: genişlik ve yüksekliğe dolgu (padding) ve kenarlık dahildir; 239 piksellik
+     bir düğme dolgusuyla birlikte 239 piksel kalır (ölçüler kabuktan birebir alınabilir) */
   * {
     box-sizing: border-box;
   }
+  /* Sayfa kaydırılmaz: her ekran sahneye sığar, uzun listeler kendi içinde kayar */
   html,
   body {
     height: 100%;
@@ -65,6 +87,7 @@
     overflow: hidden;
     background: #143459;
   }
+  /* user-select: none: bir uygulama gibi davranır; tıklarken metin seçilmez */
   body {
     font-family: var(--era);
     color: var(--text);
@@ -99,16 +122,21 @@
     font: inherit;
     cursor: pointer;
   }
+  /* Resimler fareyle sürüklenemez (kapak resmini yanlışlıkla sürüklemek klasör sürükle-bırak
+     ipucunu tetiklerdi) */
   img {
     -webkit-user-drag: none;
   }
-  /* The hidden attribute must win over any display value a component sets */
+  /* hidden özniteliği, bir bileşenin verdiği her display değerine baskın gelmelidir
+     (ör. display: flex olan bir öğe hidden olunca yine de gizlenmeli) */
   [hidden] {
     display: none !important;
   }
+  /* index.html'deki SVG simge tanımları (<symbol>) kendileri görünmez; <use> ile kullanılır */
   .icon-sprite {
     display: none;
   }
+  /* JavaScript kapalıysa görünen <noscript> notu: bütün ekranı kaplar */
   .noscript-note {
     position: fixed;
     inset: 0;
@@ -122,10 +150,12 @@
     text-align: center;
   }
 
-  /* ---------------------------------------------------------------- backdrop
-   Common.Background.png is a painted 1024x768 light curtain: vertical streaks, bright
-   around x=130-200 and x=700, a dark band near x=830, darker at the top than the bottom.
-   Sampled every 64px across the middle row and rebuilt as two gradients. */
+  /* ---------------------------------------------------------------- arka plan
+   Common.Background.png boyanmış, 1024x768 bir ışık perdesidir: dikey çizgiler, x=130-200
+   ve x=700 civarında parlak, x=830 yakınında koyu bir şerit; üstte alta göre daha koyu.
+   Orta satırı boyunca her 64 pikselde bir renk örneklendi ve resim iki gradyanla yeniden
+   kuruldu: yatay gradyan çizgileri, üstteki dikey gradyan aydınlık farkını verir. Böylece
+   resim dosyası gerekmez ve arka plan her ekran boyutunda keskin kalır. */
   #backdrop {
     position: fixed;
     inset: 0;
@@ -151,6 +181,7 @@
       #2a55a0 100%
     );
   }
+  /* İkinci katman: üstü karartan, altı hafif aydınlatan dikey gradyan */
   #backdrop .backdrop-streaks {
     position: absolute;
     inset: 0;
@@ -163,7 +194,10 @@
     );
   }
 
-  /* ---------------------------------------------------------------- stage */
+  /* ---------------------------------------------------------------- sahne
+     1024x768 sahne pencerenin ortasına yerleştirilir: sol / üst %50 ve translate(-50%, -50%)
+     ortalar, scale(--stage-scale) pencereye sığdırır. Ölçek transform ile verildiği için
+     içerideki bütün mutlak konumlar (piksel cinsinden) değişmeden kalır. */
   #stage {
     position: fixed;
     left: 50%;
@@ -175,6 +209,7 @@
     transform-origin: center;
     overflow: visible;
   }
+  /* Her yeni ekran kısa bir kayma + belirme animasyonuyla gelir (sağdan 14 piksel) */
   #screen-host > .screen {
     position: absolute;
     inset: 0;
@@ -191,14 +226,15 @@
     }
   }
 
-  /* <main> fills the stage; the current screen fills <main> */
+  /* <main> sahneyi doldurur; o anki ekran da <main>'i doldurur */
   #screen-host {
     position: absolute;
     inset: 0;
   }
-  /* <header>, <nav>, <footer> and the now-playing <article> group a screen's parts for meaning
-     only. "display: contents" takes their own box out of the layout, so every part is still
-     placed against the 1024x768 screen. */
+  /* <header>, <nav>, <footer> ve "şimdi çalıyor" <article>'ı bir ekranın parçalarını yalnızca
+     anlam için gruplar (ekran okuyucular bölgeleri tanır). "display: contents" bu öğelerin
+     kendi kutularını düzenden çıkarır; böylece her parça yine 1024x768 ekrana göre konumlanır
+     (sarmalayıcı kutu mutlak konumları bozmaz). */
   .screen-header,
   .screen-nav,
   .screen-footer,
@@ -206,8 +242,10 @@
     display: contents;
   }
 
-  /* Panel.TitlePanel: FS32 = 150px regular, OffWhite at 10%, char spacing .85, at (-11,-52).
-   HomeLabel ("start"): same face at 12.5%, at (175,129). Regular weight, not bold. */
+  /* Panel.TitlePanel: FS32 = 150 piksel normal kalınlık, OffWhite %10 opaklıkta, harf aralığı
+   .85, (-11,-52) konumunda: ekranın sol üst köşesinden taşan dev bölüm adı (ör. "music").
+   HomeLabel ("start"): aynı yazı %12.5 opaklıkta, (175,129) konumunda. Kalın değil, normal.
+   pointer-events: none: filigran tıklamaları engellemez (tıklama altındaki öğeye geçer). */
   .watermark {
     position: absolute;
     left: -11px;
@@ -226,7 +264,9 @@
     top: 129px;
     opacity: 0.125;
   }
-  /* Panel.ccArea: a 305x159 box from x=50, text right- and bottom-aligned with a 32px bottom margin, FS3 = 18px. */
+  /* Panel.ccArea: x=50'den başlayan 305x159 bir kutu; metin sağa ve alta hizalı, 32 piksel
+     alt boşluk, FS3 = 18 piksel. Sol üstteki küçük, büyük harfli bölüm etiketi
+     (flex + align-items: flex-end metni kutunun dibine indirir). */
   .section-label {
     position: absolute;
     left: 50px;
@@ -246,8 +286,10 @@
     white-space: nowrap;
     overflow: hidden;
   }
-  /* Panel.RightColumnLabel: FS8 = 24px bold at top 44, width 605, right margin 83 -> x=336.
-   Panel.RightColumnSubLabel: FS3 = 18px LightBlue at top 83. */
+  /* Panel.RightColumnLabel: FS8 = 24 piksel kalın, üstten 44, genişlik 605, sağ boşluk 83 ->
+   x=336. Panel.RightColumnSubLabel: FS3 = 18 piksel LightBlue, üstten 83.
+   Sağ sütunun başlığı (ör. albüm adı) ve altındaki alt başlık (ör. sanatçı). Taşan metin
+   "..." ile kısaltılır (white-space: nowrap + overflow: hidden + text-overflow: ellipsis). */
   .title-block {
     position: absolute;
     left: 336px;
@@ -275,7 +317,10 @@
     text-overflow: ellipsis;
   }
 
-  /* ---------------------------------------------------------------- slabs & gel */
+  /* ---------------------------------------------------------------- levhalar ve jel
+     .slab bütün düğme benzeri satırların (menü girdileri, mod listesi, listeler) ortak
+     görünümüdür: yarı saydam mavi levha. Odaklanınca (.is-focused, klavye / kumanda seçimi)
+     yeşil jele döner; fare üzerindeyken (:hover) biraz aydınlanır. */
   .slab {
     background: var(--slab);
     border-top: 1px solid var(--slab-edge);
@@ -289,6 +334,7 @@
     background: var(--slab-hover);
     color: var(--offwhite);
   }
+  /* Odak, fare üzerinde olsa bile jel olarak kalır (iki seçici birlikte) */
   .slab.is-focused,
   .slab.is-focused:hover {
     background: var(--gel);
@@ -297,8 +343,9 @@
     text-shadow: 0 1px 0 rgba(0, 0, 0, 0.22);
   }
 
-  /* start menu: ColumnPanel.HomeMenu is the strip x=410..692, full height, entries centred in it.
-   Entries are StartPage.Button bitmaps, 239x55, text FS7 = 24px regular, inset 28. */
+  /* başlangıç menüsü: ColumnPanel.HomeMenu x=410..692 arasındaki, ekran boyu bir şerittir;
+   girdiler içinde dikey olarak ortalanır (flex sütun + justify-content: center).
+   Girdiler StartPage.Button bit eşlemleridir: 239x55, metin FS7 = 24 piksel normal, 28 içeride. */
   .start-menu {
     position: absolute;
     left: 410px;
@@ -317,8 +364,10 @@
     padding-left: 28px;
   }
 
-  /* modes column: Panel.Menu margin-left 54 + Button margin 16 = x 70; Common.Button 251x51, FS2 = 20px bold.
-   When the cursor is over in the content, the column shows the Dormant bitmap (darker blue). */
+  /* mod sütunu (ekranların solundaki "by album / by artist ..." listesi): Panel.Menu sol
+   boşluk 54 + Button boşluğu 16 = x 70; Common.Button 251x51, FS2 = 20 piksel kalın.
+   İmleç içerik alanına geçince sütun Dormant bit eşlemini (daha koyu mavi) gösterir:
+   kullanıcı hangi bölgede olduğunu böyle anlar. */
   .mode-list {
     position: absolute;
     left: 70px;
@@ -334,6 +383,7 @@
     padding-left: 24px;
     padding-right: 34px;
   }
+  /* Soluk sütun: odaktaki girdi dışında hepsi koyu mavi */
   .mode-list.is-dormant .mode-item:not(.is-focused) {
     background: var(--slab-dormant);
   }
@@ -342,6 +392,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  /* Modun sağındaki küçük yuvarlak: seçili mod (.is-on) beyaz ve hafif parlayan */
   .mode-list .mode-item .mode-dot {
     position: absolute;
     right: 18px;
@@ -363,8 +414,9 @@
     background: #fff;
   }
 
-  /* clock: Clock.Date.Home right-aligned to x=378 at top 275 (FS1 = 20px, LightBlue);
-   Clock.Time.Home at (206,308), FS2 = 20px bold. Left of the menu, below the watermark's baseline. */
+  /* saat: Clock.Date.Home x=378'e sağa hizalı, üstten 275 (FS1 = 20 piksel, LightBlue);
+   Clock.Time.Home (206,308), FS2 = 20 piksel kalın. Menünün solunda, filigranın taban
+   çizgisinin altında. Tarih ve saat js/screens/start-screen.js'te her saniye güncellenir. */
   .clock {
     position: absolute;
     left: 60px;
@@ -390,7 +442,9 @@
     margin-top: 5px;
   }
 
-  /* Image.HomeWatermark: a 362x336 ghosted device at (578,121), one per entry, swapped with focus. */
+  /* Image.HomeWatermark: (578,121) konumunda 362x336 soluk bir cihaz resmi; her menü girdisi
+     için bir tane, odak değişince değişir (Videos'ta kamera, Music'te nota ...). Burada
+     resim yerine ince çizgili bir SVG simgesi kullanılır (%9 opaklık). */
   .home-ghost {
     position: absolute;
     left: 578px;
@@ -410,6 +464,7 @@
     stroke: #fff;
     stroke-width: 0.6;
   }
+  /* Durum satırı: ekranın altındaki küçük, soluk bilgi metni (ör. "3 folders, 120 songs") */
   .status-line {
     position: absolute;
     left: 70px;
@@ -420,17 +475,20 @@
     opacity: 0.75;
     pointer-events: none;
   }
-  /* the start screen keeps its status line under the menu */
+  /* başlangıç ekranı durum satırını menünün altında tutar */
   .start-screen .status-line {
     left: 410px;
     top: 625px;
     width: 420px;
   }
 
-  /* ---------------------------------------------------------------- tiles
-   FancyGallery: 3x3 of Common.Tile 212x196 in a 636-wide panel at the right edge (x=388), 23px
-   below the 159px top band. The tile bitmap is a rounded blue square (#486DCD 50%) holding the
-   picture with the GalleryLabel (FS13 = 16px bold, 146x30) under it; focused = solid green. */
+  /* ---------------------------------------------------------------- karolar
+   FancyGallery: sağ kenardaki (x=388) 636 piksel genişliğinde bir panelde 3x3 Common.Tile
+   (212x196), 159 piksellik üst şeridin 23 piksel altında. Karo bit eşlemi yuvarlak köşeli
+   mavi bir karedir (#486DCD %50); içinde resim, altında GalleryLabel (FS13 = 16 piksel
+   kalın, 146x30) vardır; odaktaki karo düz yeşildir. Albüm kapakları, video küçük
+   resimleri ve fotoğraflar bu karolarla gösterilir.
+   CSS Grid: 3 sabit genişlikli sütun (repeat(3, 212px)); satırlar içerik kadar. */
   .tile-grid {
     position: absolute;
     left: 388px;
@@ -453,6 +511,8 @@
     flex-direction: column;
     margin: 0;
   }
+  /* Karonun resim alanı: 192x140 (karo 212 - 2 x 10 dolgu). flex: 0 0 140px: esnemez,
+     küçülmez; başlık her zaman altında aynı yerde kalır */
   .tile .tile-thumb {
     width: 192px;
     height: 140px;
@@ -464,6 +524,7 @@
     overflow: hidden;
     flex: 0 0 140px;
   }
+  /* object-fit: cover: resim alanı en-boy oranını bozmadan doldurur (taşan kısım kırpılır) */
   .tile .tile-thumb > img,
   .tile .tile-thumb > canvas {
     width: 100%;
@@ -472,6 +533,7 @@
     display: block;
     background: #0d2340;
   }
+  /* Mozaik: resim klasörlerinde içindeki ilk dört resim 2x2 ızgarada gösterilir */
   .tile .tile-thumb .tile-mosaic {
     position: absolute;
     inset: 0;
@@ -487,6 +549,7 @@
     display: block;
     background: #0d2340;
   }
+  /* Simge: resmi olmayan öğe (ör. kapaksız albüm, klasör) için ortada çizgili bir SVG simgesi */
   .tile .tile-thumb .tile-glyph {
     position: absolute;
     inset: 0;
@@ -502,6 +565,7 @@
     stroke-width: 1.3;
     opacity: 0.8;
   }
+  /* Rozet: sağ alt köşede küçük bilgi etiketi (ör. dizinin bölüm sayısı, sürücü doluluğu %) */
   .tile .tile-thumb .tile-badge {
     position: absolute;
     right: 6px;
@@ -512,6 +576,8 @@
     border-radius: 2px;
     color: #fff;
   }
+  /* İlerleme çubuğu: yarıda bırakılmış videonun ne kadarının izlendiği (altta 3 piksel).
+     Dolgunun genişliği JavaScript'te yüzde olarak verilir */
   .tile .tile-thumb .tile-progress {
     position: absolute;
     left: 0;
@@ -525,6 +591,7 @@
     height: 100%;
     background: var(--green);
   }
+  /* Odaktaki karo: düğmelerdeki jelin karo sürümü (biraz daha açık yeşil) */
   .tile.is-focused {
     background: linear-gradient(
       to bottom,
@@ -540,6 +607,7 @@
   .tile:hover:not(.is-focused) {
     background: rgba(80, 118, 210, 0.58);
   }
+  /* Karonun altındaki ad (GalleryLabel): tek satır, taşarsa "..." */
   .tile .tile-caption {
     font-size: 16px;
     font-weight: bold;
@@ -555,8 +623,11 @@
     color: var(--offwhite);
   }
 
-  /* ---------------------------------------------------------------- rows
-   Common.ListButton 607x51, same gloss as the buttons; text FS6 = 22px bold. */
+  /* ---------------------------------------------------------------- satırlar
+   Common.ListButton 607x51, düğmelerle aynı parlaklık; metin FS6 = 22 piksel kalın.
+   Liste görünümleri (şarkılar, bölümler, ayarlar) karolar yerine bu satırları kullanır.
+   Bir satırın parçaları soldan sağa: işaret (izlendi noktası), simge ya da parça
+   numarası, ad (+ alt bilgi), eşitleyici çubukları ve sağda değer / süre. */
   .row-list {
     position: absolute;
     left: 388px;
@@ -571,6 +642,8 @@
     font-size: 22px;
     font-weight: bold;
   }
+  /* İzlendi işareti sütunu: 20 piksel sabit genişlik (işaret yokken de yer tutar, adlar
+     hizalı kalır) */
   .row-list .row-item .row-mark {
     width: 20px;
     flex: 0 0 20px;
@@ -584,9 +657,12 @@
     background: var(--green);
     display: block;
   }
+  /* Yarım izlenmiş: noktanın sol yarısı yeşil, sağ yarısı soluk (keskin geçişli gradyan:
+     iki renk durağı aynı %50 noktasında) */
   .row-list .row-item .row-mark .row-mark-dot.is-partial {
     background: linear-gradient(90deg, var(--green) 50%, rgba(255, 255, 255, 0.35) 50%);
   }
+  /* Simge ya da parça numarası (albüm görünümünde "1", "2" ...) */
   .row-list .row-item .row-icon {
     min-width: 34px;
     flex: 0 0 auto;
@@ -607,6 +683,8 @@
     font-size: 15px;
     opacity: 0.8;
   }
+  /* Ad kalan bütün genişliği alır (flex: 1). min-width: 0 olmadan flex öğesi içeriğinden
+     küçülemez ve uzun bir ad "..." ile kısaltılmak yerine satırı taşırırdı */
   .row-list .row-item .row-label {
     flex: 1;
     min-width: 0;
@@ -621,6 +699,7 @@
     font-weight: normal;
     margin-left: 8px;
   }
+  /* Sağdaki bilgi (ör. şarkının süresi) */
   .row-list .row-item .row-meta {
     flex: 0 0 auto;
     font-size: 18px;
@@ -632,6 +711,9 @@
   .row-list .row-item.is-focused .row-meta {
     opacity: 1;
   }
+  /* Eşitleyici: çalmakta olan şarkının satırında (.is-playing) zıplayan üç küçük çubuk.
+     Her çubuk farklı süreli bir animasyonla 3 piksele iner ve geri çıkar (alternate:
+     ileri-geri); süreler farklı olduğu için çubuklar birbirinden bağımsız görünür */
   .row-list .row-item .row-equalizer {
     display: none;
     align-items: flex-end;
@@ -642,7 +724,7 @@
   .row-list .row-item .row-equalizer span {
     display: block;
     width: 2px;
-    background: currentColor; /* the row's text colour, so the bars show on a white list too */
+    background: currentColor; /* satırın yazı rengi: çubuklar beyaz bir listede de görünür */
   }
   .row-list .row-item.is-playing .row-equalizer {
     display: flex;
@@ -665,7 +747,9 @@
     }
   }
 
-  /* "N of M": the gallery now fills the panel to the bottom edge, so the counter sits in the top band's right corner. */
+  /* Sayfa göstergesi "N of M" (ör. "3 of 12"): galeri artık paneli alt kenara kadar
+     doldurduğu için sayaç üst şeridin sağ köşesinde durur. Yanındaki küçük oklar fareyle
+     önceki / sonraki sayfaya geçer; ilk ve son sayfada soluk ve devre dışıdır. */
   .paging {
     position: absolute;
     left: 700px;
@@ -692,6 +776,7 @@
   .paging .paging-arrows button:disabled {
     opacity: 0.3;
   }
+  /* Boş liste notu (ör. "No music yet") ve altındaki ne yapılacağını anlatan ipucu */
   .empty-note {
     position: absolute;
     left: 388px;
@@ -714,6 +799,9 @@
     font-size: 20px;
     color: var(--text-dim);
   }
+  /* Yükleniyor notunun sonuna eklenen boş bir satır içi kutu (::after); genişliği 10'dan 30
+     piksele dört adımda (steps(4)) açılıp kapanır, notun yanında küçük bir hareketli boşluk
+     bırakır. İçeriği boş olduğu için şu hâliyle görünen bir şey çizmez */
   .loading-note::after {
     content: '';
     display: inline-block;
@@ -728,7 +816,9 @@
     }
   }
 
-  /* ---------------------------------------------------------------- now playing */
+  /* ---------------------------------------------------------------- şimdi çalıyor
+     Müzik ekranındaki "now playing" görünümü: büyük kapak, şarkı adı ve sanatçı, spektrum
+     (çubuklu frekans görselleştirmesi, <canvas>), ilerleme çubuğu ve geçen / toplam süre. */
   .now-playing-art {
     position: absolute;
     left: 568px;
@@ -746,6 +836,7 @@
     object-fit: cover;
     display: block;
   }
+  /* Kapak yoksa ortada büyük bir nota simgesi */
   .now-playing-art .now-playing-glyph {
     position: absolute;
     inset: 0;
@@ -783,6 +874,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  /* Spektrum çizimi js/screens/music-screen.js'te Web Audio AnalyserNode verisiyle yapılır */
   .now-playing-spectrum {
     position: absolute;
     left: 428px;
@@ -807,6 +899,7 @@
     letter-spacing: 2px;
     margin-right: 10px;
   }
+  /* İlerleme çubuğu: dolgunun genişliği (yüzde) JavaScript'ten güncellenir */
   .now-playing-bar {
     position: absolute;
     left: 428px;
@@ -822,7 +915,13 @@
     width: 0;
   }
 
-  /* ---------------------------------------------------------------- transport pill (bottom-LEFT, silver) */
+  /* ---------------------------------------------------------------- oynatma denetimleri
+     Sol alttaki gümüş "hap" (Media Center uzaktan kumandasının ekrandaki karşılığı):
+     CH (önceki / sonraki), oynat / duraklat, durdur, kayıt, sessiz ve VOL (ses -/+).
+     position: fixed: sahnenin değil pencerenin köşesine yapışır; ama sahneyle aynı oranda
+     büyüsün diye scale(--stage-scale) alır (transform-origin sol alt köşe, köşede kalsın).
+     Gümüş görünüm: üstü beyaza yakın, ortada keskin bir geçişli dört duraklı gradyan ve
+     içte üstte 1 piksellik beyaz parlama (inset gölge). */
   #transport {
     position: fixed;
     left: 14px;
@@ -870,6 +969,7 @@
   #transport .transport-button:active {
     background: rgba(0, 0, 0, 0.16);
   }
+  /* Düğme grupları arasındaki ince dikey çizgi */
   #transport .transport-separator {
     width: 1px;
     height: 16px;
@@ -882,11 +982,15 @@
     color: #22334a;
     letter-spacing: 1px;
   }
+  /* Kayıt düğmesi kırmızı (Media Center'daki gibi; burada kaydedilecek bir şey yok, süstür) */
   #transport .transport-button.record-button svg {
     fill: #c4342b;
   }
 
-  /* ---------------------------------------------------------------- now-playing inset (bottom-RIGHT) */
+  /* ---------------------------------------------------------------- küçük "şimdi çalıyor"
+     Sağ alttaki kutu: başka bir ekrana geçilse de çalan şarkının küçük kapağını, adını,
+     sanatçısını ve küçük bir spektrumu gösterir; tıklanınca şimdi çalıyor görünümü açılır.
+     Hap gibi pencerenin köşesine yapışır ve sahneyle ölçeklenir (köşe sağ alt). */
   #now-playing-inset {
     position: fixed;
     right: 14px;
@@ -943,12 +1047,15 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  /* Küçük spektrum (#inset-spectrum) */
   #now-playing-inset canvas {
     width: 40px;
     height: 30px;
     flex: 0 0 40px;
   }
 
+  /* Bildirim (toast): ekranın altında ortada kısa süre görünen yeşil kutu (ör. "Saved").
+     translateX(-50%) ortalar, scale sahneyle ölçekler; aşağıdan kayarak belirir */
   #toast {
     position: fixed;
     left: 50%;
@@ -972,7 +1079,10 @@
     }
   }
 
-  /* ---------------------------------------------------------------- video player */
+  /* ---------------------------------------------------------------- video oynatıcı
+     Bütün pencereyi kaplayan siyah katman (z-index 10: sahnenin ve hapın üstünde). Üzerinde
+     video, alt kısımda ekran göstergesi (OSD: ad, ilerleme çubuğu, süreler) ve sağ üstte
+     düğmeler. Fare bir süre hareket etmezse .osd-hidden eklenir: OSD solar, imleç gizlenir. */
   #player {
     position: fixed;
     inset: 0;
@@ -982,17 +1092,21 @@
   #player.osd-hidden {
     cursor: none;
   }
+  /* contain: video en-boy oranı korunarak pencereye sığar (gerekirse siyah şeritler) */
   #video {
     width: 100%;
     height: 100%;
     object-fit: contain;
     background: #000;
   }
+  /* ::cue: <track> altyazılarının görünümü (yazı tipi, boyut, yarı saydam siyah zemin) */
   #video::cue {
     font-family: var(--era);
     font-size: 26px;
     background: rgba(0, 0, 0, 0.55);
   }
+  /* OSD alttan yukarı doğru saydamlaşan siyah bir gradyan üzerindedir: beyaz yazı her
+     videonun üstünde okunur. Gizlenip gösterilmesi opaklık geçişiyle (0.25 sn) yumuşaktır */
   #osd {
     position: absolute;
     left: 0;
@@ -1028,6 +1142,9 @@
     white-space: nowrap;
     margin-left: 20px;
   }
+  /* İlerleme çubuğu: en altta yarı saydam iz, üstünde tamponlanmış kısım (#osd-buffer,
+     indirilmiş veri), onun üstünde izlenen kısım (#osd-fill, yeşil jel) ve sürüklenebilir
+     yuvarlak tutamak (#osd-knob). Genişlikler / konum JavaScript'ten yüzde olarak verilir */
   .osd-bar {
     position: relative;
     height: 8px;
@@ -1053,6 +1170,8 @@
     background: var(--gel);
     border-radius: 4px;
   }
+  /* Tutamak, eksi kenar boşluklarıyla (-8 piksel) merkezinden konumlanır: left yüzdesi
+     tutamağın ortasını gösterir */
   #osd-knob {
     position: absolute;
     top: 50%;
@@ -1071,11 +1190,13 @@
     font-size: 16px;
     color: #fff;
   }
+  /* Sarma / duraklama göstergesi (ör. "▶▶ 4×", "‖ PAUSED"), yeşil */
   #osd-scan {
     color: var(--green);
     font-weight: bold;
     letter-spacing: 1px;
   }
+  /* Sağ üstteki düğmeler: CC (altyazı), OPTIONS (seçenekler menüsü), STOP (kapat) */
   .osd-buttons {
     position: absolute;
     right: 40px;
@@ -1098,14 +1219,18 @@
   .osd-buttons button:hover {
     background: var(--gel);
   }
+  /* "Fill" yakınlaştırma: video pencereyi doldurur, taşan kenarlar kırpılır */
   #video.fill-screen {
     object-fit: cover;
   }
+  /* Ayarlardaki büyük altyazı seçeneği */
   #video.large-cues::cue {
     font-size: 40px;
   }
 
-  /* The player's options menu: same slab column as every other screen, radio dots for state. */
+  /* Oynatıcının seçenekler menüsü: diğer ekranlardaki levha sütununun aynısı; seçili durumu
+     radyo düğmesi benzeri noktalar gösterir (ör. hangi altyazı parçası açık). Sol üstte,
+     yarı saydam koyu bir panelde; sahneyle ölçeklenir. */
   #player-menu {
     position: absolute;
     left: 40px;
@@ -1138,6 +1263,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  /* Satırın sağındaki o anki değer (ör. altyazı satırında "English"), en çok 210 piksel */
   .player-menu-item .player-menu-value {
     font-size: 15px;
     opacity: 0.85;
@@ -1162,7 +1288,8 @@
     background: #fff;
     box-shadow: 0 0 6px rgba(255, 255, 255, 0.8);
   }
-  /* Key legend (H): a table with one row per key. Its column headings are for screen readers only. */
+  /* Tuş açıklaması (H tuşu): her tuş için bir satırı olan bir tablo. Sütun başlıkları
+     yalnızca ekran okuyucular içindir (görünmez); tuş adı yeşil ve kalın. */
   #key-legend {
     position: absolute;
     right: 30px;
@@ -1195,7 +1322,8 @@
     color: var(--green);
   }
 
-  /* ---------------------------------------------------------------- photo viewer */
+  /* ---------------------------------------------------------------- fotoğraf görüntüleyici
+     Video oynatıcı gibi bütün pencereyi kaplayan siyah katman. */
   #photo-viewer {
     position: fixed;
     inset: 0;
@@ -1207,7 +1335,9 @@
     position: absolute;
     inset: 0;
   }
-  /* Two stacked images; the visible one fades in over the other */
+  /* Üst üste iki resim katmanı: görünür olan diğerinin üzerinde belirir (0.8 sn çapraz
+     geçiş). Yeni resim gizli katmana yüklenir, yüklenince görünür yapılır; böylece geçişte
+     siyah ekran ya da yarım yüklenmiş resim görünmez */
   .photo-layer {
     position: absolute;
     inset: 0;
@@ -1220,7 +1350,10 @@
   .photo-layer.is-visible {
     opacity: 1;
   }
-  /* Ken Burns: a slow drift and zoom during slide shows */
+  /* Ken Burns etkisi: slayt gösterisinde yavaş bir kayma ve yakınlaşma (%9 büyüme). Süre ve
+     kayma yönü her resim için JavaScript'te rastgele verilir (--kb-dur, --kb-x, --kb-y);
+     var(..., varsayılan) değişken yoksa yedek değeri kullanır. forwards: animasyon bitince
+     son karede kalır (resim geri zıplamaz) */
   .photo-layer.ken-burns {
     animation: kenburns var(--kb-dur, 7s) ease-out forwards;
   }
@@ -1232,6 +1365,7 @@
       transform: scale(1.09) translate(var(--kb-x, 1%), var(--kb-y, -1%));
     }
   }
+  /* Alttaki resim adı ve bilgisi; C tuşuyla gizlenip gösterilir (.caption-hidden) */
   #photo-caption {
     position: absolute;
     left: 0;
@@ -1256,7 +1390,8 @@
     font-size: 16px;
     color: var(--text-dim);
   }
-  /* Close button for mouse and touch; the keyboard uses Backspace */
+  /* Fare ve dokunmatik ekran için kapat düğmesi; klavye Backspace kullanır. Normalde
+     görünmez, fare görüntüleyicinin üzerine gelince belirir */
   #photo-close-button {
     position: absolute;
     right: 18px;
@@ -1275,7 +1410,9 @@
     opacity: 0.85;
   }
 
-  /* ---------------------------------------------------------------- message box and form overlay */
+  /* ---------------------------------------------------------------- ileti kutusu ve form katmanı
+     Onay soruları (ör. "Remove this folder?") ve formlar (Profil, Arama) sayfanın üstünde,
+     yarı saydam koyu bir perdenin ortasında açılır (flex ile ortalanır). */
   #dialog-overlay,
   #form-overlay {
     position: fixed;
@@ -1286,6 +1423,7 @@
     align-items: center;
     justify-content: center;
   }
+  /* Kutunun kendisi: sol üstten aydınlanan mavi radyal gradyan (Media Center ileti kutusu) */
   .dialog-box {
     width: 520px;
     padding: 26px 30px 24px;
@@ -1303,6 +1441,7 @@
     letter-spacing: 1px;
     margin-bottom: 12px;
   }
+  /* pre-line: metindeki satır sonları (\n) korunur, fazla boşluklar birleştirilir */
   .dialog-box .dialog-text {
     font-size: 18px;
     color: var(--text);
@@ -1324,9 +1463,9 @@
     cursor: pointer;
   }
 
-  /* ---------------------------------------------------------------- forms
-     Profile and Search share the message box frame; each field is a label, a control and
-     a line for the validation message. */
+  /* ---------------------------------------------------------------- formlar
+     Profil ve Arama formları ileti kutusunun çerçevesini paylaşır; her alan bir etiket,
+     bir denetim (input / select) ve doğrulama iletisi için bir satırdan oluşur. */
   .form-panel .form-row {
     display: flex;
     flex-direction: column;
@@ -1335,6 +1474,7 @@
     font-size: 16px;
     color: var(--text);
   }
+  /* Satır içi alan: etiket ve denetim yan yana (ör. onay kutusu) */
   .form-panel .form-row-inline {
     flex-direction: row;
     align-items: center;
@@ -1343,6 +1483,8 @@
   .form-panel label {
     color: var(--text-dim);
   }
+  /* Metin alanları ve açılır listeler. Sayfanın geri kalanında metin seçimi kapalıdır;
+     yazı alanlarında açılır (yoksa yazılan metin seçilemezdi) */
   .form-panel input[type='text'],
   .form-panel input[type='number'],
   .form-panel input[type='search'],
@@ -1365,12 +1507,14 @@
   .form-panel input::placeholder {
     color: rgba(255, 255, 255, 0.45);
   }
+  /* :focus-visible: klavyeyle odaklanınca görünen çerçeve (yeşil); fareyle tıklayınca çıkmaz */
   .form-panel input:focus-visible,
   .form-panel select:focus-visible {
     outline: 2px solid var(--gel-edge);
     outline-offset: 1px;
   }
-  /* A field that failed validation, and the message under it */
+  /* Doğrulamayı geçemeyen alan (kırmızımsı kenarlık) ve altındaki ileti. İleti satırı boşken
+     de 17 piksel yer tutar: ileti görününce form zıplamaz */
   .form-panel .is-invalid {
     border-color: #ff9d8a;
   }
@@ -1379,6 +1523,7 @@
     font-size: 14px;
     color: #ffc0b3;
   }
+  /* accent-color: tarayıcının kendi kaydırıcısı ve onay kutusu yeşil renkte çizilir */
   .form-panel input[type='range'],
   .form-panel input[type='checkbox'] {
     accent-color: var(--green);
@@ -1387,6 +1532,7 @@
     width: 18px;
     height: 18px;
   }
+  /* <output>: kaydırıcının o anki değeri (ör. "80%") */
   .form-panel output {
     font-size: 14px;
     color: var(--text-dim);
@@ -1398,7 +1544,8 @@
     margin-top: 16px;
   }
 
-  /* ---------------------------------------------------------------- settings: value on the right of a row, the About page */
+  /* ---------------------------------------------------------------- ayarlar
+     Satırın sağındaki değer (ör. "Theme ... Whistler") ve Hakkında (About) sayfası. */
   .row-list .row-item .row-value {
     flex: 0 0 auto;
     padding-right: 16px;
@@ -1430,7 +1577,7 @@
   .about strong {
     color: #fff;
   }
-  /* Keyboard and controller table */
+  /* Klavye ve oyun kumandası tablosu (Hakkında sayfasında) */
   .key-table {
     width: 100%;
     border-collapse: collapse;
@@ -1462,14 +1609,15 @@
     color: #fff;
   }
 
-  /* The browse grid is a mouse target too */
+  /* Gezinme ızgarası fareyle de kullanılır: levhalar ve karolar el imleci gösterir */
   .slab,
   .tile {
     cursor: pointer;
   }
 
-  /* ---------------------------------------------------------------- helpers */
-  /* Kept for screen readers, taken out of sight */
+  /* ---------------------------------------------------------------- yardımcılar */
+  /* Ekran okuyucular için tutulur, gözden kaldırılır. display: none kullanılmaz, çünkü o
+     ekran okuyuculardan da gizler; 1x1 piksellik kırpılmış kutu ise okunur ama görünmez */
   .visually-hidden {
     position: absolute;
     width: 1px;
@@ -1479,9 +1627,11 @@
     white-space: nowrap;
   }
 
-  /* ---------------------------------------------------------------- theme hooks
-     Parts only some layouts show: the site header (Whistler title bar, phone app bar),
-     the Luna user band and start-menu footer, the desktop stamp, the Bliss hill. */
+  /* ---------------------------------------------------------------- tema kancaları
+     Yalnızca bazı düzenlerin gösterdiği parçalar: site başlığı (Whistler başlık çubuğu,
+     telefondaki uygulama çubuğu), Luna kullanıcı şeridi ve başlangıç menüsü alt bilgisi,
+     masaüstü damgası (#beta-mark: Windows beta sürümlerinin sağ alttaki yazısı), Bliss
+     tepesi. Temel görünümde hepsi gizlidir; ilgili tema ya da düzen onları açar. */
   #site-header,
   .user-band,
   .start-footer,
@@ -1489,6 +1639,8 @@
   #backdrop .backdrop-hill {
     display: none;
   }
+  /* Başlangıç menüsü simgeleri de yalnızca Whistler temasında görünür. Etiket tıklamaları
+     engellemez: tıklama her zaman düğmenin kendisine gider */
   .start-menu .start-entry .start-entry-icon {
     display: none;
   }
@@ -1512,12 +1664,14 @@
     display: block;
     font-weight: bold;
   }
-  /* --hero: the picture of the focused tile, used as a backdrop by the Netflix theme */
+  /* --hero: odaktaki karonun resmi (JavaScript ayarlar); Netflix teması arka plan olarak
+     kullanır. Varsayılanı none: değişken hiç ayarlanmamışsa resim yok */
   .screen {
     --hero: none;
   }
 
-  /* Drop target hint while a folder is dragged over the page, any theme */
+  /* Bir klasör sayfanın üzerine sürüklenirken bırakma ipucu (her temada): sahnenin içine
+     çizilen yeşil kesikli çerçeve (outline-offset eksi: çerçeve kenarın içinde kalır) */
   body.is-dropping #stage {
     outline: 3px dashed var(--green);
     outline-offset: -3px;

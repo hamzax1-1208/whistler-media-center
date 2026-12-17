@@ -1,20 +1,31 @@
-/* Whistler Media Center — small screens.
-   The desktop layout is a fixed 1024x768 canvas. On a phone, or in a small window, that
-   canvas would shrink until nothing could be read, so below the breakpoint every theme
-   turns into one scrolling column:
+/* =============================================================================================
+   Whistler Media Center — küçük ekranlar (css/responsive.css)
+   =============================================================================================
+   Masaüstü düzeni sabit, 1024x768 bir tuvaldir. Bir telefonda ya da küçük bir pencerede bu
+   tuval hiçbir şey okunamayacak kadar küçülürdü (ör. 390 piksel genişliğinde bir telefonda
+   ölçek 0.38 olur, 22 piksellik yazı 8 piksele iner). Bu yüzden kırılma noktasının altında
+   her tema tek, kaydırılabilir bir sütuna dönüşür:
 
-     app bar        back button, logo, name
-     heading        section label, title, subtitle
-     commands       a row of chips that scrolls sideways
-     content        tiles (as many columns as fit) or rows, scrolling
-     status line
+     uygulama çubuğu  geri düğmesi, logo, ad
+     başlık           bölüm etiketi, başlık, alt başlık
+     komutlar         yana kayan bir "çip" (yuvarlak düğme) sırası
+     içerik           karolar (sığdığı kadar sütun) ya da satırlar, kaydırılabilir
+     durum satırı
 
-   Only sizes and positions change here; colours still come from the active theme.
-   This file is the last cascade layer, so its rules win over the base and the themes.
-   The breakpoint is repeated in js/state.js (compactLayoutQuery): keep the two in step.   */
+   Burada yalnızca boyutlar ve konumlar değişir; renkler yine etkin temadan gelir.
+   Bu dosya son basamaklı katmandır (responsive), bu yüzden kuralları hem temele hem
+   temalara baskın gelir; seçicilerin temalardaki kadar ağır olmasına gerek yoktur.
+   Kırılma noktası js/state.js'te (compactLayoutQuery) tekrarlanır: ikisini birlikte
+   değiştirin (JavaScript ok tuşlarıyla gezinmeyi bu düzene göre ayarlar).                  */
 @layer responsive {
+  /* Kırılma noktası: genişlik 760 piksel ya da daha az (telefon dikey), VEYA yükseklik 480
+     piksel ya da daha az (telefon yatay). Virgül medya sorgularında "veya" demektir. */
   @media (max-width: 760px), (max-height: 480px) {
-    /* ---------------------------------------------------------------- page frame */
+    /* ---------------------------------------------------------------- sayfa çerçevesi
+       Sahne artık ölçeklenmez (transform: none) ve bütün görüntü alanını kaplar. 100dvh
+       (dinamik görüntü alanı yüksekliği) telefonda adres çubuğu açılıp kapanınca da doğru
+       yüksekliği verir; onu tanımayan eski tarayıcılar bir önceki satırdaki 100vh'yi kullanır.
+       Sahne dikey bir flex kabıdır: uygulama çubuğu üstte, ekran kalan alanda. */
     #stage {
       left: 0;
       top: 0;
@@ -29,7 +40,9 @@
       transform: none;
     }
 
-    /* App bar: the site header, shown in every theme */
+    /* Uygulama çubuğu: site başlığı, her temada görünür. Arka plan ve yazı rengi temadan
+       gelen değişkenlerle verilir (--header-background, --header-text); tema bir değer
+       vermezse yarı saydam siyah ve beyaz kullanılır */
     #site-header {
       position: static;
       display: flex;
@@ -47,6 +60,7 @@
       color: var(--header-text, #fff);
       text-shadow: none;
     }
+    /* Geri düğmesi: 44x44 piksel, parmakla rahat dokunulacak en küçük boyut (dokunma hedefi) */
     #back-button {
       display: flex;
       align-items: center;
@@ -62,7 +76,7 @@
       stroke: currentColor;
       stroke-width: 2;
     }
-    /* nothing to go back to on the start screen */
+    /* başlangıç ekranında geri gidilecek bir yer yok: düğme devre dışı ve soluk */
     #back-button:disabled {
       opacity: 0.3;
     }
@@ -71,17 +85,21 @@
       height: 24px;
       margin: 0;
     }
+    /* Başlık kalan genişliği alır; sığmazsa "..." ile kısalır */
     #site-header .site-title {
       flex: 1;
       overflow: hidden;
       white-space: nowrap;
       text-overflow: ellipsis;
     }
+    /* Whistler temasının pencere düğmeleri (küçült / kapat) telefonda anlamsız: gizli */
     #site-header .window-button {
       display: none;
     }
 
-    /* The screen fills what is left under the app bar and stacks its parts */
+    /* Ekran, uygulama çubuğunun altında kalan alanı doldurur ve parçalarını alt alta dizer.
+       min-height: 0, flex öğesinin içeriğinden küçük olabilmesini sağlar; yoksa uzun bir liste
+       ekranı taşırır ve listenin kendi kaydırması çalışmazdı */
     #screen-host {
       position: relative;
       inset: auto;
@@ -94,11 +112,15 @@
       padding: 0;
       overflow: hidden;
     }
+    /* Temaların süs amaçlı sözde öğeleri (Whistler'ın sol panel zemini, Netflix'in WHISTLER
+       logosu) sütunda gizlenir; logo zaten uygulama çubuğunda var */
     .screen::before,
     .screen::after {
       display: none;
     }
-    /* every part joins the column in the order it has in the HTML */
+    /* her parça sütuna HTML'deki sırasıyla katılır: mutlak konum kaldırılır (static) ve bir
+       temanın verdiği order değeri sıfırlanır. display: contents olan header / nav / footer
+       sarmalayıcıları sayesinde parçalar doğrudan ekranın flex sütununun öğeleridir */
     .screen > *,
     .screen-header > *,
     .screen-nav > *,
@@ -108,7 +130,10 @@
       order: 0;
     }
 
-    /* ---------------------------------------------------------------- heading */
+    /* ---------------------------------------------------------------- başlık
+       Dev filigran, cihaz silüeti, başlangıç alt bilgisi ve masaüstü damgası küçük ekranda
+       yer kaplamaktan başka işe yaramaz: gizlenir. Bölüm etiketi ve başlık sola hizalı,
+       daha küçük yazılarla normal akışa girer. */
     .watermark,
     .home-ghost,
     .start-footer,
@@ -127,6 +152,7 @@
       text-align: left;
       text-transform: uppercase;
     }
+    /* Temaların etiket süsleri (::after) kaldırılır */
     .section-label::after {
       content: none;
     }
@@ -156,7 +182,8 @@
       font-size: 14px;
       line-height: 1.4;
     }
-    /* "3 of 12" and the page arrows sit in the top right corner of the heading */
+    /* "3 of 12" ve sayfa okları başlığın sağ üst köşesinde durur (oklar yan yana ve
+       dokunulabilecek kadar büyük: 34x34) */
     .paging {
       position: absolute;
       left: auto;
@@ -176,7 +203,9 @@
       font-size: 14px;
     }
 
-    /* ---------------------------------------------------------------- commands: a row of chips */
+    /* ---------------------------------------------------------------- komutlar: çip sırası
+       Sol sütundaki mod listesi yatay, yana kaydırılabilen bir sıraya dönüşür (overflow-x).
+       scrollbar-width: none kaydırma çubuğunu gizler (parmakla kaydırma yine çalışır). */
     .mode-list {
       display: flex;
       flex: 0 0 auto;
@@ -189,6 +218,7 @@
       overflow-x: auto;
       scrollbar-width: none;
     }
+    /* Her mod yuvarlak uçlu bir çip olur (border-radius yüksekliğin yarısı: 19 piksel) */
     .mode-list .mode-item {
       flex: 0 0 auto;
       width: auto;
@@ -202,20 +232,24 @@
     .mode-list .mode-item::before {
       content: none;
     }
+    /* Seçili mod noktası çipin içinde, adın sağında akışa girer */
     .mode-list .mode-item .mode-dot {
       position: static;
       flex: 0 0 auto;
       margin: 0 0 0 8px;
     }
 
-    /* ---------------------------------------------------------------- content: tiles */
+    /* ---------------------------------------------------------------- içerik: karolar
+       Izgara kalan yüksekliği alır ve kendi içinde dikey kayar. Alttaki 92 piksellik dolgu,
+       sabit konumlu "şimdi çalıyor" çubuğunun son satırı örtmemesi içindir. */
     .tile-grid {
       flex: 1 1 auto;
       width: auto;
       height: auto;
       min-height: 0;
       padding: 2px 12px 92px;
-      /* as many columns as fit; js/browse-screen.js measures the result for the arrow keys */
+      /* sığdığı kadar sütun: her sütun en az 140 piksel, artan genişlik eşit paylaşılır (1fr).
+         js/browse-screen.js ok tuşları için sonuçtaki sütun sayısını ölçer */
       grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
       grid-auto-rows: max-content;
       gap: 10px;
@@ -226,9 +260,11 @@
       min-width: 0;
       height: auto;
     }
+    /* Temaların odak büyütmesi (scale) dar ızgarada komşu karoların üstüne taşardı: kapalı */
     .tile.is-focused {
       transform: none;
     }
+    /* Resim alanı karo genişliğine uyar; yükseklik 16:10 en-boy oranından hesaplanır */
     .tile .tile-thumb {
       flex: none;
       width: 100%;
@@ -243,7 +279,8 @@
       line-height: 1.3;
     }
 
-    /* ---------------------------------------------------------------- content: rows */
+    /* ---------------------------------------------------------------- içerik: satırlar
+       Satırlar ekran genişliğinde, biraz daha alçak (46 piksel) ve küçük yazılı. */
     .row-list {
       flex: 1 1 auto;
       width: auto;
@@ -267,13 +304,14 @@
       font-size: 13px;
     }
 
-    /* a list with nothing in it gives its room to the note or page shown instead */
+    /* içi boş bir liste yerini onun yerine gösterilen nota ya da sayfaya bırakır (:empty hiç
+       çocuğu olmayan öğeyi seçer; yoksa boş liste flex: 1 ile bütün alanı kaplardı) */
     .tile-grid:empty,
     .row-list:empty {
       display: none;
     }
 
-    /* ---------------------------------------------------------------- notes, About, status */
+    /* ---------------------------------------------------------------- notlar, Hakkında, durum */
     .loading-note,
     .empty-note,
     .about {
@@ -285,6 +323,7 @@
     .empty-note .empty-hint {
       font-size: 14px;
     }
+    /* Hakkında sayfası uzun: kendi içinde kayar */
     .about {
       flex: 1 1 auto;
       min-height: 0;
@@ -304,7 +343,9 @@
       font-size: 11px;
     }
 
-    /* ---------------------------------------------------------------- start screen */
+    /* ---------------------------------------------------------------- başlangıç ekranı
+       Saat üstte ortalı, altında (Whistler temasında) kullanıcı şeridi, ardından menü
+       girdileri simgeleriyle birlikte tam genişlikte satırlar olarak. */
     .start-screen {
       justify-content: flex-start;
     }
@@ -331,6 +372,8 @@
       overflow-y: auto;
       transform: none;
     }
+    /* Temaların menü başlığı (::before, ör. Netflix'teki "Who's watching?") akışa girer
+       ve ortalanır */
     .start-menu::before {
       position: static;
       padding: 0 0 6px;
@@ -348,6 +391,7 @@
       padding: 0 16px;
       font-size: 20px;
     }
+    /* Menü simgeleri küçük ekranda her temada görünür (yazıyı tanımayı kolaylaştırır) */
     .start-menu .start-entry .start-entry-icon {
       position: static;
       display: flex;
@@ -367,10 +411,13 @@
       stroke-width: 1.5;
     }
 
-    /* ---------------------------------------------------------------- now playing */
+    /* ---------------------------------------------------------------- şimdi çalıyor
+       Kapak, ad, spektrum, ilerleme çubuğu ve süre alt alta ortalanır; ekran kayabilir. */
     .now-playing-screen {
       overflow-y: auto;
     }
+    /* Kapak kare (aspect-ratio: 1); genişliğin %56'sı ya da yüksekliğin %34'ü, hangisi
+       küçükse (yatay telefonda kapak ekranı doldurmasın) */
     .now-playing-art {
       flex: 0 0 auto;
       width: min(56vw, 34vh);
@@ -390,6 +437,7 @@
     .now-playing-track .track-artist {
       font-size: 14px;
     }
+    /* Spektrum ve çubuk: iki yanda 16 piksel boşlukla tam genişlik */
     .now-playing-spectrum {
       flex: 0 0 auto;
       width: calc(100% - 32px);
@@ -407,21 +455,24 @@
       text-align: center;
     }
 
-    /* ---------------------------------------------------------------- music controls
-       The transport pill does not fit next to the inset on a phone, so the inset becomes
-       a bar across the bottom; a tap on it opens the now-playing screen and its commands. */
+    /* ---------------------------------------------------------------- müzik denetimleri
+       Oynatma hapı telefonda küçük "şimdi çalıyor" kutusunun yanına sığmaz; bu yüzden hap
+       gizlenir ve kutu altta boydan boya bir çubuk olur. Çubuğa dokunmak şimdi çalıyor
+       ekranını ve oradaki komutları (oynat / duraklat, sonraki ...) açar. */
     #transport {
       display: none;
     }
     #now-playing-inset {
       left: 8px;
       right: 8px;
-      bottom: 30px; /* leaves the status line readable underneath */
+      bottom: 30px; /* altındaki durum satırı okunabilir kalır */
       width: auto;
       transform: none;
     }
 
-    /* ---------------------------------------------------------------- message box, forms, toast */
+    /* ------------------------------------------------ ileti kutusu, formlar, bildirim
+       Kutu ekrana sığar (iki yanda 12 piksel boşluk); içerik uzunsa kendi içinde kayar.
+       Düğmeler sığmazsa alt satıra geçer (flex-wrap) ve kalan genişliği paylaşır. */
     .dialog-box {
       width: min(520px, calc(100vw - 24px));
       max-height: calc(100vh - 24px);
@@ -443,8 +494,9 @@
     .form-panel input[type='search'],
     .form-panel select {
       height: 42px;
-      font-size: 16px; /* 16px stops phones from zooming in when a field gets focus */
+      font-size: 16px; /* 16 piksel: telefonlar alana odaklanınca sayfayı yakınlaştırmaz (iOS) */
     }
+    /* Bildirim, alttaki şimdi çalıyor çubuğunun üstünde görünür */
     #toast {
       bottom: 96px;
       max-width: calc(100vw - 24px);
@@ -453,7 +505,9 @@
       text-align: center;
     }
 
-    /* ---------------------------------------------------------------- video player and photo viewer */
+    /* -------------------------------------------- video oynatıcı ve fotoğraf görüntüleyici
+       Yalnızca boşluklar ve yazı boyutları küçülür; seçenekler menüsü ve tuş açıklaması
+       ekran genişliğine yayılır, menü uzunsa kendi içinde kayar. */
     #osd {
       padding: 44px 16px 14px;
     }
@@ -499,9 +553,10 @@
       font-size: 12px;
     }
 
-    /* ---------------------------------------------------------------- theme touches
-       Colours stay with the themes; these few lines fix what only goes wrong once the
-       layout is a column. */
+    /* ---------------------------------------------------------------- tema rötuşları
+       Renkler temalarda kalır; bu birkaç satır yalnızca düzen sütun olunca bozulan şeyleri
+       düzeltir. Whistler: uygulama çubuğu Luna başlık çubuğunun mavisi; Netflix: siyah.
+       Çipler, odakta olmadıklarında temanın grup / kart rengini alır. */
     body[data-theme='whistler'] {
       --header-background: linear-gradient(
         to bottom,
@@ -516,7 +571,7 @@
       background: var(--group);
     }
     body[data-theme='whistler'] .start-menu {
-      flex: 0 1 auto; /* the Luna menu is a box with a border: only as tall as its entries */
+      flex: 0 1 auto; /* Luna menüsü kenarlıklı bir kutu: yalnızca girdileri kadar uzun */
       padding: 6px 0;
     }
     body[data-theme='netflix'] {
@@ -530,14 +585,17 @@
     }
   }
 
-  /* Touch screens have no hover, so the photo viewer's close button is always visible */
+  /* Dokunmatik ekranlarda fareyle üzerine gelme (hover) yoktur; bu yüzden fotoğraf
+     görüntüleyicinin kapat düğmesi her zaman görünür. (hover: none) ekran boyutundan
+     bağımsızdır: dokunmatik bir tablette de geçerlidir */
   @media (hover: none) {
     #photo-close-button {
       opacity: 0.85;
     }
   }
 
-  /* Respect the system setting for less motion: no screen slide, no Ken Burns drift */
+  /* İşletim sistemindeki "hareketi azalt" ayarına uyulur: ekran kayması, Ken Burns kayması
+     ve bildirim animasyonu kapanır (hareketten rahatsız olan kullanıcılar için erişilebilirlik) */
   @media (prefers-reduced-motion: reduce) {
     #screen-host > .screen,
     .photo-layer.ken-burns,
