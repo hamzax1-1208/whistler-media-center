@@ -7,8 +7,15 @@
 | Öğrenci          | Burak Hamza Öztürk                                                                              |
 | Öğrenci numarası | 250184023                                                                                       |
 | Okul / Program   | İstanbul Gelişim Meslek Yüksekokulu, Bilgisayar Teknolojileri Bölümü, Ön Yüz Yazılım Geliştirme |
-| Ders             | OYG103 JavaScript Uygulamaları, 2. Aşama (HTML, CSS ve JavaScript yapısı)                       |
+| Ders             | OYG103 JavaScript Uygulamaları, 4. Aşama (localStorage, canlı yayın, rapor)                     |
 | Dil              | HTML, CSS ve saf JavaScript (çerçeve yok, derleme adımı yok)                                    |
+| Canlı site       | **https://hamzax1-1208.github.io/whistler-media-center/** (GitHub Pages)                        |
+| Depo             | https://github.com/hamzax1-1208/whistler-media-center                                           |
+
+> **Canlı site (Live URL):** https://hamzax1-1208.github.io/whistler-media-center/
+> Chrome veya Edge ile açın, Videolarım / Müziğim / Resimlerim ekranında "Add a folder…" ile
+> kendi bilgisayarınızdan bir klasör seçin. Dosyalar hiçbir yere yüklenmez; sayfa onları
+> tarayıcının içinde okur.
 
 **Amaç.** Kişisel video, müzik ve fotoğraf arşivini hiçbir program kurmadan, hiçbir sunucu
 çalıştırmadan, yalnızca bir tarayıcı sekmesinde ve Windows XP Media Center Edition 2002'nin
@@ -42,6 +49,86 @@ ve onu içindeki dosya türüne göre kendiliğinden doğru kütüphaneye ekler;
 | ![Netflix temasında başlat ekranı](assets/images/screenshots/theme-netflix-start.jpg)                       | ![Media Center 2002 temasında dizi karoları](assets/images/screenshots/theme-2002-videos.jpg)                            |
 | **Profil formu ve doğrulama iletileri**                                                                     | **Telefon düzeni (üç tema)**                                                                                             |
 | ![Profil ve tercihler formunda iki alanın altında hata iletisi](assets/images/screenshots/profile-form.jpg) | ![390 piksel genişlikte üç tema: karolar, bölüm listesi, şimdi çalan ekranı](assets/images/screenshots/phone-layout.jpg) |
+
+### Kullanılan teknolojiler
+
+| Teknoloji                                  | Nerede, ne için                                                                                                       |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| HTML5                                      | `index.html`: semantik iskelet, iki form, SVG simge seti, her ekran için `<template>`                                 |
+| CSS3                                       | `css/`: cascade layers (`@layer`), CSS değişkenleri, grid / flexbox, medya sorguları (telefon düzeni)                 |
+| JavaScript (ES2022, saf)                   | `js/`: 20 betik, çerçeve ve derleme adımı yok; `const` / `let`, `async` / `await`, sınıfsız modül desenleri           |
+| localStorage                               | Ayarlar, kütüphane klasörleri ve kaldığı yer kayıtları (aşağıda ayrıntılı)                                            |
+| IndexedDB                                  | JSON'a çevrilemeyen klasör erişim anahtarları (`FileSystemDirectoryHandle`), küçük resim / etiket / altyazı önbelleği |
+| File System Access API                     | Kullanıcının seçtiği klasörü sunucusuz okumak (Chrome, Edge); diğer tarayıcılarda `<input webkitdirectory>`           |
+| HTML5 `<video>` / `<audio>`, Web Audio API | Oynatma, WebVTT altyazılar, müzik görselleştiricisi, arayüz sesleri                                                   |
+| Gamepad API, Pointer / Touch               | Oyun kumandası, fare ve dokunmatik ekranla gezinme                                                                    |
+| Git, GitHub, GitHub Pages                  | Sürüm kontrolü ve canlı yayın                                                                                         |
+| Node.js (isteğe bağlı)                     | `server.js`: ağdaki başka bir cihazdan izlemek için sıfır bağımlılıklı sunucu; canlı site bunu kullanmaz              |
+
+### localStorage veri yapısı
+
+Uygulama localStorage'da iki anahtar kullanır:
+
+| Anahtar          | Değer                                                                                                     |
+| ---------------- | --------------------------------------------------------------------------------------------------------- |
+| `whistler.state` | Bütün kalıcı veri, tek bir JSON nesnesi olarak (`JSON.stringify` ile yazılır, `JSON.parse` ile okunur)    |
+| `whistler.mode`  | Yalnızca `'local'`: sayfa `server.js` tarafından sunulsa bile tarayıcı klasörlerinin kullanılmasını ister |
+
+`whistler.state` içeriğine bir örnek:
+
+```json
+{
+  "roots": {
+    "videos": ["fmj3k2a9x/Videos"],
+    "music": ["fmj3k2a9x/Music"],
+    "pictures": []
+  },
+  "resume": {
+    "fmj3k2a9x/Videos/Shrek (2001).mkv": { "t": 1312.4, "done": false },
+    "fmj3k2a9x/Videos/Test Show/Test Show - 01.mkv": { "t": 0, "done": true }
+  },
+  "settings": { "theme": "netflix", "displayName": "Hamza", "volume": 70, "clock24": true }
+}
+```
+
+- `roots`: her kütüphanenin klasörleri. İlk parça (`fmj3k2a9x`) açılan klasörün kimliğidir;
+  klasörün kendisine erişim anahtarı JSON'a çevrilemediği için IndexedDB'de bu kimlikle durur.
+- `resume`: video yoluna göre kaldığı saniye (`t`) ve sonuna kadar izlendi mi (`done`).
+- `settings`: yalnızca varsayılandan farklı olan ayarlar; okunmayan her ayar
+  `DEFAULT_SETTINGS` değerine düşer (`getSetting`, `js/state.js`).
+
+**Okuma, boş durum ve hata.** `loadState` (`js/source.js`) `localStorage.getItem` sonucu
+`null` ise (ilk ziyaret) `'{}'` kullanır ve eksik parçaları `createEmptyState()` ile tamamlar;
+bozuk JSON `try / catch` ile yakalanır ve uygulama boş durumla açılır. `saveState` her
+değişikliği bellekteki duruma uygular ve durumun tamamını `localStorage.setItem` ile geri yazar;
+depolama dolu veya kapalıysa kullanıcı "could not be saved" iletisi görür (`persistState`,
+`js/state.js`).
+
+**Arayüzdeki veri işlemleri (DOM ve localStorage birlikte güncellenir):**
+
+| İşlem      | Kullanıcı ne yapar                                                        | Kod                                                                                                                                    |
+| ---------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Ekleme     | "Add a folder…" ile klasör ekler; klasör kendi kütüphanesine yerleşir     | `addFolderToLibraries` (`js/library.js`) → `saveRoots`                                                                                 |
+| Listeleme  | Açılışta kayıtlı klasörler karolar halinde, Ayarlar'da liste olarak gelir | `loadState` → Videolarım / Müziğim / Resimlerim, Ayarlar                                                                               |
+| Güncelleme | Profil formunu kaydeder, temayı değiştirir, videoyu yarıda bırakır        | `saveSettings`, `saveResumePoint` (`js/state.js`)                                                                                      |
+| Silme      | Kütüphaneden klasör kaldırır, kaldığı yer kayıtlarını unutturur           | `removeLibraryFolder`, `forgetResumePoints` (`js/screens/settings-screen.js`), `toggleLibraryFolder` (`js/screens/computer-screen.js`) |
+
+Her işlemden sonra ekran hemen yenilenir ve kısa bir ileti çıkar (`Added to My Videos`,
+`Removed "Holiday" from My Pictures`, `Forgot 3 resume points`). Sayfa yenilendiğinde veya
+tarayıcı kapatılıp açıldığında hepsi yerinde kalır.
+
+### 4. Aşama kontrol listesi: hangi madde nerede?
+
+| Madde                              | Projede karşılığı                                                                                                                                     |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Veri kaydetme ve okuma**         | `setItem` / `getItem` + `JSON.stringify` / `JSON.parse`: `saveState` / `loadState` (`js/source.js`), anahtar `whistler.state`                         |
+| **Veri güncelleme ve silme**       | Yukarıdaki tablo: ekleme, listeleme, güncelleme, silme; her biri hem ekranı hem localStorage'ı değiştirir                                             |
+| **Veri yapısı ve hata yönetimi**   | Tek nesne `{ roots, resume, settings }`; `null` için `'{}'` ve `createEmptyState()`, bozuk JSON ve dolu depolama için `try / catch`                   |
+| **Canlı yayın**                    | https://hamzax1-1208.github.io/whistler-media-center/ (GitHub Pages, `main` dalı, kök klasör)                                                         |
+| **Konsol kontrolü**                | Canlı sitede bütün ekranlar gezildi: kırmızı hata, uyarı veya yüklenemeyen kaynak yok. Arayüz sesleri artık depoda; sunucu denetimi 404 üretmiyor     |
+| **Dosya yolu ve büyük/küçük harf** | `index.html` içindeki bütün `src` / `href` yolları depodaki dosya adlarıyla harfi harfine karşılaştırıldı; hepsi göreli (`css/…`, `js/…`, `assets/…`) |
+| **README ve commit geçmişi**       | Bu dosya: proje adı, özet, ekran görüntüleri, teknolojiler, localStorage yapısı, canlı link; her aşama ayrı ve anlamlı commit'lerle                   |
+| **Yorum satırları**                | localStorage okuma / yazma (`loadState`, `saveState`) ve DOM işlemleri (`cloneTemplate`, `delegateItemEvents`, ekran dosyaları) açıklamalı            |
 
 ### 2. Aşama kontrol listesi: hangi madde nerede?
 
@@ -106,7 +193,7 @@ js/
 assets/
   images/icon.svg           uygulama simgesi
   images/screenshots/       bu sayfadaki ekran görüntüleri
-  sounds/                   isteğe bağlı gezinme sesleri (README.txt)
+  sounds/                   arayüz sesleri (kendi sentezimiz, değiştirilebilir)
 server.js                   isteğe bağlı Node sunucusu (sayfa onsuz da çalışır)
 ```
 
@@ -123,8 +210,8 @@ other words, is load-bearing.
 
 ## Run it
 
-Open `index.html` in **Chrome or Edge**, or host the folder anywhere static (GitHub Pages, a
-NAS, a USB stick). First visit: My Videos (or My Music, My Pictures), _Add a folder…_, pick the
+Try it live at **https://hamzax1-1208.github.io/whistler-media-center/**, open `index.html`
+in **Chrome or Edge**, or host the folder anywhere static (GitHub Pages, a NAS, a USB stick). First visit: My Videos (or My Music, My Pictures), _Add a folder…_, pick the
 folder. The browser remembers the folder between sessions and asks for a one-key nod before
 reading it again.
 
@@ -254,6 +341,7 @@ AVI generally do not play. The player says so instead of showing a black screen.
 ## Sounds
 
 The shell had four: a tick on every cursor move, a note on select, a buzz on error and a
-startup sting. Whistler plays them if `assets/sounds/focus.wav`, `select.wav`, `error.wav`
-and `intro.wav` exist, with an on/off row in Settings. None are bundled; the originals are
-Microsoft's. Put your own there, or leave the folder empty.
+startup sting. Whistler ships its own, synthesised from sine tones (`assets/sounds/focus.wav`,
+`select.wav`, `error.wav`, `intro.wav`, about 100 KB together), with an on/off row in
+Settings. Replace them with files of the same names to change them; the originals are
+Microsoft's, so do not publish those.

@@ -135,8 +135,9 @@ function showMessage(title, text) {
 
 // ---------------------------------------------------------------- navigation sounds
 // The shell had four: a tick on every cursor move, a note on select, a buzz on error and a
-// startup sting. The files are not bundled; when focus.wav, select.wav, error.wav and
-// intro.wav exist in assets/sounds/ they are played.
+// startup sting. Whistler ships its own small synthesised versions in assets/sounds/
+// (focus.wav, select.wav, error.wav, intro.wav); drop other files with the same names there
+// to change them. A file that fails to load is remembered and never asked for again.
 
 const uiSounds = (() => {
   const SOUND_NAMES = ['focus', 'select', 'error', 'intro'];

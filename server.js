@@ -599,6 +599,8 @@ async function serveStatic(req, res, pathname) {
   } catch {
     return send(res, 404, 'not found');
   }
+  // the page looks for this header on itself to learn that server.js is here (see js/source.js)
+  res.setHeader('X-Whistler-Server', '1');
   return streamFile(
     req,
     res,

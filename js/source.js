@@ -192,11 +192,20 @@ const Source = (() => {
       }
     }
 
+    /**
+     * Reads what was saved on earlier visits. localStorage keeps one JSON text under
+     * 'whistler.state': { roots: { videos, music, pictures }, resume: { path: { t, done } },
+     * settings: { name: value } }. The folder handles themselves cannot be turned into JSON,
+     * so they live in IndexedDB ('handles' store) and are matched to the roots by folder id.
+     */
     source.loadState = async () => {
       try {
+        // getItem gives null on the very first visit (or after the user cleared the site's
+        // data); '{}' then stands in, and createEmptyState() fills in every missing part
         const saved = JSON.parse(localStorage.getItem(STATE_KEY) || '{}');
         source.state = Object.assign(createEmptyState(), saved);
       } catch (error) {
+        // the text was not valid JSON (edited by hand, cut short): start clean, do not crash
         reportProblem('Reading the saved state', error);
         source.state = createEmptyState();
       }
@@ -214,9 +223,16 @@ const Source = (() => {
       return source.state;
     };
 
+    /**
+     * Applies one change (add / update / delete) to the state in memory and writes the whole
+     * state back to localStorage at once.
+     * The callers (saveSettings / saveRoots / saveResumePoint in js/state.js, used by the
+     * screens) change the page in the same step, so the screen and the store stay in step.
+     */
     source.saveState = async (patch) => {
       applyStatePatch(source.state, patch);
       try {
+        // setItem throws when the storage quota is full or the browser blocks storage
         localStorage.setItem(STATE_KEY, JSON.stringify(source.state));
       } catch (error) {
         throw new Error('The browser storage is full or blocked', { cause: error });
@@ -985,13 +1001,23 @@ const Source = (() => {
 
   // ---------------------------------------------------------------- choosing a source
 
-  /** @returns {Promise<boolean>} whether this page is being served by server.js */
+  /**
+   * Asks for the page's own address again (HEAD, no body) and looks for the header server.js
+   * adds. A plain web host such as GitHub Pages answers 200 without it, so the check never
+   * leaves a failed request in the console; a page opened from disk is not checked at all.
+   * @returns {Promise<boolean>} whether this page is being served by server.js
+   */
   async function isServerAvailable() {
+    if (!location.protocol.startsWith('http')) return false; // file:// has no server behind it
     const abortController = new AbortController();
     const timeout = setTimeout(() => abortController.abort(), SERVER_PROBE_TIMEOUT_MS);
     try {
-      const response = await fetch('/api/home', { signal: abortController.signal });
-      return response.ok && (response.headers.get('content-type') || '').includes('json');
+      const response = await fetch(location.href, {
+        method: 'HEAD',
+        cache: 'no-store',
+        signal: abortController.signal,
+      });
+      return response.ok && response.headers.get('x-whistler-server') === '1';
     } catch {
       return false; // opened from disk or from a plain web host: no server
     } finally {

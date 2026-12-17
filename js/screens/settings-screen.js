@@ -130,7 +130,7 @@ function createSettingsScreen() {
         soundsValue,
         [
           'Sounds',
-          'Navigation tick and select note. Put focus.wav, select.wav, error.wav, intro.wav in assets/sounds/',
+          'Navigation tick, select note, error buzz and startup sting (assets/sounds/, replaceable)',
         ],
         cycleSetting('sounds', [true, false]),
       ),
