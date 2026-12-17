@@ -36,6 +36,23 @@ function createElement(tagName, className = '', text = null) {
 }
 
 /**
+ * Farenin son gerçek hareketinin yeri. Liste klavyeyle kaydırılınca ya da yeniden çizilince,
+ * hiç kıpırdamayan farenin altına yeni bir öğe gelir ve tarayıcı bunun için de "mouseover"
+ * gönderir. O olay farenin son hareketiyle aynı noktadadır; gerçek bir fare hareketinde ise
+ * mouseover, yeni noktanın mousemove olayından önce gelir. delegateItemEvents bu farkla,
+ * yerinde duran farenin ok tuşlarıyla seçilen öğeyi geri çalmasını önler.
+ */
+const lastPointer = { x: NaN, y: NaN };
+document.addEventListener(
+  'mousemove',
+  (event) => {
+    lastPointer.x = event.clientX;
+    lastPointer.y = event.clientY;
+  },
+  { capture: true, passive: true },
+);
+
+/**
  * Olay yetkilendirme (event delegation): bir kapsayıcıya eklenen TEK dinleyici, içindeki
  * bütün öğelerin olaylarını yönetir. Öğeler sonradan yeniden çizilse bile dinleyici kapsayıcıda
  * durduğu için yeniden eklemek gerekmez; yüzlerce öğeli listede yüzlerce dinleyici oluşmaz.
@@ -70,6 +87,8 @@ function delegateItemEvents(container, { onHover, onClick }) {
   if (onHover) {
     // mouseover kabarcıklanır (mouseenter kabarcıklanmaz): tek dinleyici için bu yüzden seçildi
     container.addEventListener('mouseover', (event) => {
+      // Fare kıpırdamadı, altındaki öğe değişti (kaydırma / yeniden çizim): seçim yerinde kalsın
+      if (event.clientX === lastPointer.x && event.clientY === lastPointer.y) return;
       const index = indexOfItem(event);
       if (index >= 0) onHover(index, event);
     });

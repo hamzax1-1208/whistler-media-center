@@ -101,6 +101,98 @@ const videoPlayer = (() => {
     dut: 'Dutch',
     nld: 'Dutch',
     nl: 'Dutch',
+    // Basitleştirilmiş / Geleneksel Çince ve Brezilya Portekizcesi: altyazı sitelerinin kullandığı ekler
+    chs: 'Chinese',
+    cht: 'Chinese',
+    pob: 'Portuguese',
+    // Hintçe için "hi" yok: altyazı dosyası adında neredeyse her zaman "işitme engelli" (hearing impaired) demektir
+    cs: 'Czech',
+    cze: 'Czech',
+    ces: 'Czech',
+    da: 'Danish',
+    dan: 'Danish',
+    el: 'Greek',
+    gre: 'Greek',
+    ell: 'Greek',
+    fi: 'Finnish',
+    fin: 'Finnish',
+    he: 'Hebrew',
+    iw: 'Hebrew',
+    heb: 'Hebrew',
+    hu: 'Hungarian',
+    hun: 'Hungarian',
+    no: 'Norwegian',
+    nb: 'Norwegian',
+    nn: 'Norwegian',
+    nor: 'Norwegian',
+    nob: 'Norwegian',
+    nno: 'Norwegian',
+    ro: 'Romanian',
+    rum: 'Romanian',
+    ron: 'Romanian',
+    sv: 'Swedish',
+    swe: 'Swedish',
+    uk: 'Ukrainian',
+    ukr: 'Ukrainian',
+    bg: 'Bulgarian',
+    bul: 'Bulgarian',
+    hr: 'Croatian',
+    hrv: 'Croatian',
+    sr: 'Serbian',
+    srp: 'Serbian',
+    bs: 'Bosnian',
+    bos: 'Bosnian',
+    mk: 'Macedonian',
+    mac: 'Macedonian',
+    mkd: 'Macedonian',
+    sq: 'Albanian',
+    alb: 'Albanian',
+    sqi: 'Albanian',
+    sk: 'Slovak',
+    slo: 'Slovak',
+    slk: 'Slovak',
+    sl: 'Slovenian',
+    slv: 'Slovenian',
+    lt: 'Lithuanian',
+    lit: 'Lithuanian',
+    lv: 'Latvian',
+    lav: 'Latvian',
+    et: 'Estonian',
+    est: 'Estonian',
+    is: 'Icelandic',
+    ice: 'Icelandic',
+    isl: 'Icelandic',
+    ca: 'Catalan',
+    cat: 'Catalan',
+    fa: 'Persian',
+    per: 'Persian',
+    fas: 'Persian',
+    ku: 'Kurdish',
+    kur: 'Kurdish',
+    az: 'Azerbaijani',
+    aze: 'Azerbaijani',
+    ka: 'Georgian',
+    geo: 'Georgian',
+    kat: 'Georgian',
+    hin: 'Hindi',
+    bn: 'Bengali',
+    ben: 'Bengali',
+    ta: 'Tamil',
+    tam: 'Tamil',
+    ur: 'Urdu',
+    urd: 'Urdu',
+    th: 'Thai',
+    tha: 'Thai',
+    vi: 'Vietnamese',
+    vie: 'Vietnamese',
+    id: 'Indonesian',
+    ind: 'Indonesian',
+    ms: 'Malay',
+    may: 'Malay',
+    msa: 'Malay',
+    fil: 'Filipino',
+    tl: 'Filipino',
+    tgl: 'Filipino',
     und: 'Unknown',
   };
 
@@ -689,6 +781,7 @@ const videoPlayer = (() => {
    */
   function openMenu(kind, title, items, focusedIndex = 0) {
     state.menu = { kind, title, items, focusedIndex: Math.max(0, focusedIndex) };
+    menuList.scrollTop = 0; // yeni menü baştan görünsün; renderMenu kaydırmayı korur
     renderMenu();
     showOsd();
   }
@@ -701,6 +794,8 @@ const videoPlayer = (() => {
     const menu = state.menu;
     if (!menu) return;
     selectElement('#player-menu-title').textContent = menu.title;
+    // Satırlar silinince liste en başa kayar; fareyle kaydırılmış yeri geri koymak için saklanır
+    const scrollTop = menuList.scrollTop;
     menuList.replaceChildren();
     menu.items.forEach((item, index) => {
       const row = cloneTemplate('player-menu-item-template');
@@ -716,6 +811,24 @@ const videoPlayer = (() => {
       menuList.appendChild(row);
     });
     menuElement.hidden = false;
+    menuList.scrollTop = scrollTop;
+    keepFocusedRowVisible();
+  }
+
+  /**
+   * Liste kayabildiğinde (uzun altyazı listesi gibi) ok tuşlarıyla seçilen satır görünür
+   * alanın dışına çıkmasın diye listeyi gerektiği kadar kaydırır. offsetTop / offsetHeight
+   * transform'dan etkilenmez, bu yüzden ölçekli menüde de doğru çalışır.
+   */
+  function keepFocusedRowVisible() {
+    const row = menuList.children[state.menu.focusedIndex];
+    if (!row) return;
+    const top = row.offsetTop;
+    const bottom = top + row.offsetHeight;
+    if (top < menuList.scrollTop) menuList.scrollTop = top;
+    else if (bottom > menuList.scrollTop + menuList.clientHeight) {
+      menuList.scrollTop = bottom - menuList.clientHeight;
+    }
   }
 
   /** Menüde vurgulu satırın işini çalıştırır (Enter ya da tıklama). */
@@ -987,7 +1100,7 @@ const videoPlayer = (() => {
     closeMenu();
     const item = currentItem();
     // Göstergedeki ad ve dizi adı
-    selectElement('#osd-name').textContent = item.label;
+    setCasedText(selectElement('#osd-name'), item.label);
     selectElement('#osd-series').textContent = item.series || '';
     clearSubtitleTracks();
     applySubtitleSize();
@@ -1198,9 +1311,15 @@ const videoPlayer = (() => {
   playerElement.addEventListener('dblclick', (event) => {
     if (event.target === video) toggleFullscreen();
   });
-  playerElement.addEventListener('wheel', (event) => changeVolume(event.deltaY < 0 ? 5 : -5), {
-    passive: true,
-  });
+  // Tekerlek sesi açar / kısar; ama menünün üzerindeyken listeyi kaydırsın, sesi değil
+  playerElement.addEventListener(
+    'wheel',
+    (event) => {
+      if (event.target.closest('#player-menu')) return;
+      changeVolume(event.deltaY < 0 ? 5 : -5);
+    },
+    { passive: true },
+  );
   // İlerleme çubuğuna tıklamak o noktaya atlar (tıklamanın çubuktaki oranı x süre)
   selectElement('.osd-bar').addEventListener('click', (event) => {
     const bar = event.currentTarget.getBoundingClientRect();

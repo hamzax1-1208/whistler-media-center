@@ -82,7 +82,7 @@ const photoViewer = (() => {
     outgoingLayer.classList.remove('is-visible');
 
     // Alt şeritteki ad ve bilgi satırı: "3 of 12 · tarih"
-    selectElement('#photo-name').textContent = stripExtension(file.name);
+    setCasedText(selectElement('#photo-name'), stripExtension(file.name));
     selectElement('#photo-meta').textContent =
       `${t('{number} of {total}', { number: state.index + 1, total: count })} · ${formatDate(file.mtime)}`;
 

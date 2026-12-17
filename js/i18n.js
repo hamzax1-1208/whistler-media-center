@@ -68,14 +68,54 @@ function t(text, values) {
   );
 }
 
+// Yalnızca Türkçede bulunan harfler; bunlardan biri geçen metin Türkçe kabul edilir
+const TURKISH_LETTERS = /[çğıöşüÇĞİÖŞÜ]/;
+// Sözlükteki bütün Türkçe metinler (ilk gerektiğinde bir kez kurulur)
+let turkishTexts = null;
+
 /**
- * Metni kullanılan dilin kurallarıyla büyük harfe çevirir. toUpperCase() Türkçede yanlış
- * sonuç verir ("Resimler" -> "RESIMLER"); toLocaleUpperCase('tr-TR') doğrusunu verir ("RESİMLER").
+ * Bir metnin büyük harfe hangi dilin kuralıyla çevrileceğini seçer. Sorun yalnızca "i"
+ * harfindedir: Türkçede i -> İ, İngilizcede i -> I. Arayüz Türkçeyken bile ekranda İngilizce
+ * adlar olabilir (dosya, dizi, albüm adları: kullanıcı verisi); "Big Movie" Türkçe kuralla
+ * "BİG MOVİE" olurdu. Bu yüzden metnin kendisine bakılır:
+ *   - Türkçeye özgü bir harf içeriyorsa (ç, ğ, ı, ö, ş, ü, İ) ya da sözlükteki bir Türkçe
+ *     arayüz metniyse ("Dil", "Saat") Türkçe kural,
+ *   - değilse İngilizce kural.
+ * Türkçe harf içermeyen Türkçe bir ad ("Sinema") İngilizce kuralla "SINEMA" olur; bir
+ * kelimenin dili harflerinden her zaman kesin olarak anlaşılamaz.
+ * @param {string} text metin
+ * @returns {'tr'|'en'} büyük harf kuralının dili
+ */
+function caseLanguage(text) {
+  if (currentLanguage !== 'tr') return 'en';
+  if (TURKISH_LETTERS.test(text)) return 'tr';
+  if (!turkishTexts) turkishTexts = new Set(Object.values(TURKISH));
+  return turkishTexts.has(text) ? 'tr' : 'en';
+}
+
+/**
+ * Metni doğru dilin kuralıyla büyük harfe çevirir (bkz. caseLanguage). toUpperCase() Türkçe
+ * metinde yanlış sonuç verir ("Resimler" -> "RESIMLER"); toLocaleUpperCase('tr-TR') doğrusunu
+ * verir ("RESİMLER").
  * @param {string} text metin
  * @returns {string} büyük harfli metin
  */
 function upper(text) {
-  return text.toLocaleUpperCase(currentLocale());
+  return text.toLocaleUpperCase(LANGUAGES[caseLanguage(text)].locale);
+}
+
+/**
+ * CSS ile büyük harfe çevrilen bir öğeye (text-transform: uppercase) metin yazar ve öğenin
+ * lang özniteliğini metnin diline göre ayarlar. Tarayıcı büyük harf kuralını lang'den alır:
+ * <html lang="tr"> altında "Big Movie" -> "BİG MOVİE" olurdu; öğeye lang="en" yazılınca
+ * "BIG MOVIE" olur. İngilizce arayüzde öznitelik kaldırılır (sayfanın dilini izler).
+ * @param {Element} element büyük harfle gösterilen öğe
+ * @param {string} text yazılacak metin (kullanıcı verisi ya da arayüz metni)
+ */
+function setCasedText(element, text) {
+  element.textContent = text;
+  if (currentLanguage === 'tr') element.lang = caseLanguage(text);
+  else element.removeAttribute('lang');
 }
 
 // ---------------------------------------------------------------- HTML içindeki metinler
@@ -355,6 +395,7 @@ const TURKISH = {
   Reconnect: 'Yeniden bağlan',
   Later: 'Sonra',
   'Pick folder': 'Klasör seç',
+  Exit: 'Çıkış',
   Cancel: 'İptal',
   'MY COMPUTER': 'BİLGİSAYARIM',
   'My Computer': 'Bilgisayarım',
@@ -549,6 +590,42 @@ const TURKISH = {
   Chinese: 'Çince',
   Polish: 'Lehçe',
   Dutch: 'Felemenkçe',
+  Czech: 'Çekçe',
+  Danish: 'Danca',
+  Greek: 'Yunanca',
+  Finnish: 'Fince',
+  Hebrew: 'İbranice',
+  Hungarian: 'Macarca',
+  Norwegian: 'Norveççe',
+  Romanian: 'Rumence',
+  Swedish: 'İsveççe',
+  Ukrainian: 'Ukraynaca',
+  Bulgarian: 'Bulgarca',
+  Croatian: 'Hırvatça',
+  Serbian: 'Sırpça',
+  Bosnian: 'Boşnakça',
+  Macedonian: 'Makedonca',
+  Albanian: 'Arnavutça',
+  Slovak: 'Slovakça',
+  Slovenian: 'Slovence',
+  Lithuanian: 'Litvanca',
+  Latvian: 'Letonca',
+  Estonian: 'Estonca',
+  Icelandic: 'İzlandaca',
+  Catalan: 'Katalanca',
+  Persian: 'Farsça',
+  Kurdish: 'Kürtçe',
+  Azerbaijani: 'Azerbaycan Türkçesi',
+  Georgian: 'Gürcüce',
+  Hindi: 'Hintçe',
+  Bengali: 'Bengalce',
+  Tamil: 'Tamilce',
+  Urdu: 'Urduca',
+  Thai: 'Tayca',
+  Vietnamese: 'Vietnamca',
+  Indonesian: 'Endonezce',
+  Malay: 'Malayca',
+  Filipino: 'Filipince',
   Unknown: 'Bilinmiyor',
   'Whistler Media Center needs JavaScript to read your folders and play your files.':
     'Whistler Media Center, klasörlerinizi okumak ve dosyalarınızı oynatmak için JavaScript’e ihtiyaç duyar.',

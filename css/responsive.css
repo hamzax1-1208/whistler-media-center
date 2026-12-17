@@ -96,6 +96,40 @@
     #site-header .window-button {
       display: none;
     }
+    /* Çıkış düğmesi uygulama çubuğunun sağında: 44 piksel yükseklik (dokunma hedefi), zemin
+       yok, çubuğun yazı rengi. Bu katman temalardan sonra geldiği için her temada aynıdır.
+       Başlık yazısı düğmenin altına girmesin diye çubuk sağda 96 piksel boş bırakır */
+    #site-header {
+      padding-right: 96px;
+    }
+    #exit-button {
+      top: 2px;
+      right: 6px;
+      height: 44px;
+      gap: 6px;
+      padding: 0 10px;
+      border: 0;
+      border-radius: 22px;
+      background: transparent;
+      color: var(--header-text, #fff);
+      font:
+        bold 15px var(--era),
+        sans-serif;
+      text-shadow: none;
+      filter: none;
+    }
+    #exit-button .icon {
+      width: 22px;
+      height: 22px;
+      stroke-width: 2;
+    }
+    #exit-button:hover,
+    #exit-button:focus-visible {
+      background: rgba(255, 255, 255, 0.15);
+      color: var(--header-text, #fff);
+      text-shadow: none;
+      filter: none;
+    }
 
     /* Ekran, uygulama çubuğunun altında kalan alanı doldurur ve parçalarını alt alta dizer.
        min-height: 0, flex öğesinin içeriğinden küçük olabilmesini sağlar; yoksa uzun bir liste
@@ -529,9 +563,12 @@
       right: 12px;
       top: 12px;
       width: auto;
-      max-height: calc(100vh - 110px);
-      overflow-y: auto;
       transform: none;
+    }
+    /* Telefonda menü ölçeklenmez; kayan yalnızca liste olur, başlık görünür kalır. Alttaki
+       215 piksel ekran göstergesinin (CC / OPTIONS / STOP ve ilerleme çubuğu) payıdır. */
+    .player-menu-list {
+      max-height: calc(100vh - 215px);
     }
     .player-menu-item {
       height: 46px;

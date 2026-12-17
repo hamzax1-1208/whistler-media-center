@@ -53,7 +53,10 @@ function mountScreen(screenElement) {
  */
 function refreshChrome() {
   updateNowPlayingBar();
-  selectElement('#back-button').disabled = screenStack.length <= 1;
+  const isOnStartScreen = screenStack.length <= 1;
+  selectElement('#back-button').disabled = isOnStartScreen;
+  // Çıkış düğmesi yalnızca başlangıç ekranının dışında görünür
+  selectElement('#exit-button').hidden = isOnStartScreen;
 }
 
 /**
@@ -145,6 +148,11 @@ function stepBack() {
 // telefonda ise uygulama çubuğu olarak görünür. Düğmelerine burada tıklama dinleyicisi eklenir.
 
 selectElement('#back-button').addEventListener('click', stepBack);
+// Çıkış: açık bütün ekranları kapatıp başlangıç ekranına döner (Home tuşuyla aynı iş)
+selectElement('#exit-button').addEventListener('click', () => {
+  uiSounds.play('select');
+  goHome();
+});
 // Simge durumuna küçültme: tarayıcıda görev çubuğu olmadığından yalnızca şakacı bir bildirim
 selectElement('#minimize-button').addEventListener('click', () => {
   showToast(t('There is no taskbar to minimise to.'), 1200);

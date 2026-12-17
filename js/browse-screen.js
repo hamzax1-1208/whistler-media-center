@@ -445,7 +445,8 @@ function createBrowseScreen(initialSpec) {
         t('Results for "{query}"', { query: screen.searchQuery }),
         t('{count} found', { count: items.length }),
       ];
-    selectElement('.title-main', screen.element).textContent = titleLines[0] || '';
+    // Büyük harfle gösterilir: İngilizce bir ad Türkçe arayüzde de 'I' ile yazılsın (i18n.js)
+    setCasedText(selectElement('.title-main', screen.element), titleLines[0] || '');
     selectElement('.title-sub', screen.element).textContent = titleLines[1] || '';
 
     const position =
@@ -469,7 +470,7 @@ function createBrowseScreen(initialSpec) {
     // Filigran her zaman koddaki sabit bir sözcüktür (ör. 'music'), kullanıcı verisi değil;
     // bu yüzden burada çevrilebilir
     selectElement('.watermark', element).textContent = t(spec.watermark || '');
-    selectElement('.section-label', element).textContent = spec.sectionLabel || '';
+    setCasedText(selectElement('.section-label', element), spec.sectionLabel || '');
     renderModes();
 
     // Kutucuklar <section>'a, satırlar <ul>'a, numaralı satırlar <ol>'a konur (anlamsal

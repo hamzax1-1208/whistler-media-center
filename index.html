@@ -71,6 +71,16 @@
         </button>
       </header>
 
+      <!-- Çıkış düğmesi: hangi ekranda olunursa olunsun tek tıkla başlangıç ekranına (ana
+           menüye) döner; Home tuşunun fare ve dokunmatik karşılığıdır. Başlangıç ekranında
+           gidilecek bir yer olmadığından gizlidir (refreshChrome, js/navigation.js). Yeri her
+           temada ayrıdır: 2002'de sağ üst köşe, Whistler'da başlık çubuğu, Netflix'te bölüm
+           adının hizası, telefonda uygulama çubuğunun sağı -->
+      <button type="button" id="exit-button" title="Return to the start screen" hidden>
+        <svg class="icon" aria-hidden="true"><use href="#icon-home"></use></svg>
+        <span class="exit-label">Exit</span>
+      </button>
+
       <!-- Ana içerik: o anki ekran, aşağıdaki şablonlardan (<template>) kopyalanıp buraya
            yerleştirilir. Ekran değişince içerik baştan kurulur (js/navigation.js) -->
       <main id="screen-host"></main>
@@ -489,6 +499,9 @@
       </symbol>
       <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
       <symbol id="icon-back" viewBox="0 0 24 24"><path d="M20 12H5M11 6l-6 6 6 6" /></symbol>
+      <symbol id="icon-home" viewBox="0 0 24 24">
+        <path d="M3 11.5 12 4l9 7.5M6 10v10h4.5v-6h3v6H18V10" />
+      </symbol>
       <symbol id="icon-search" viewBox="0 0 24 24">
         <circle cx="11" cy="11" r="6.5" />
         <path d="M16 16l5 5" />

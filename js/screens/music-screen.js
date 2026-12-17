@@ -547,7 +547,7 @@ function createNowPlayingScreen() {
     const track = musicPlayer.currentTrack();
     const element = cloneTemplate('now-playing-template');
     screen.element = element;
-    selectElement('.title-main', element).textContent = track ? track.title : t('Nothing playing');
+    setCasedText(selectElement('.title-main', element), track ? track.title : t('Nothing playing'));
     selectElement('.title-sub', element).textContent = track
       ? `${track.artist} · ${track.album}`
       : '';

@@ -23,6 +23,11 @@ uzaktan kumanda arayüzüyle izlemek. Sayfa, kullanıcının seçtiği klasörü
 ile doğrudan okur; bütün dosya çözümleyicileri (ID3, FLAC, MP4, Matroska altyazı çıkarma)
 tarayıcının içinde çalışır.
 
+**Neden?** Whistler Media Center, Windows 10 ile kaldırılan Windows Media Center'ın bir nevi
+halefidir. Netflix ve benzeri servisler izlemeyi kolaylaştırdı, ama yalnızca kendi kataloglarını
+oynatırlar. Bu proje aynı rahatlığı kullanıcının kendi dosyalarına getirir: abonelik, hesap ya da
+kurulum olmadan, dosyalar yerelden oynatılır.
+
 **Çalıştırma.** `index.html` dosyasını Chrome veya Edge ile açmak yeterlidir. Bilgisayarım
 ekranında "Open a folder…" ile (ya da Videolarım / Müziğim / Resimlerim ekranındaki "Add a
 folder…" ile) bir klasör seçilir veya klasör sayfaya sürüklenir. Uygulama klasörün içine bakar
@@ -42,13 +47,15 @@ ve onu içindeki dosya türüne göre kendiliğinden doğru kütüphaneye ekler;
 
 ### Ekran görüntüleri
 
-| Media Center 2002 teması                                                                                    | Whistler Beta 2 teması                                                                                                   |
-| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| ![Media Center 2002 temasında başlat ekranı](assets/images/screenshots/theme-2002-start.jpg)                | ![Whistler Beta 2 temasında şarkı listesi ve şimdi çalan şeridi](assets/images/screenshots/theme-whistler-music.jpg)     |
-| **Netflix teması**                                                                                          | **Videolarım (2002)**                                                                                                    |
-| ![Netflix temasında başlat ekranı](assets/images/screenshots/theme-netflix-start.jpg)                       | ![Media Center 2002 temasında dizi karoları](assets/images/screenshots/theme-2002-videos.jpg)                            |
-| **Profil formu ve doğrulama iletileri**                                                                     | **Telefon düzeni (üç tema)**                                                                                             |
-| ![Profil ve tercihler formunda iki alanın altında hata iletisi](assets/images/screenshots/profile-form.jpg) | ![390 piksel genişlikte üç tema: karolar, bölüm listesi, şimdi çalan ekranı](assets/images/screenshots/phone-layout.jpg) |
+| Media Center 2002 teması                                                                                                            | Whistler Beta 2 teması                                                                                                   |
+| ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| ![Media Center 2002 temasında başlat ekranı](assets/images/screenshots/theme-2002-start.jpg)                                        | ![Whistler Beta 2 temasında şarkı listesi ve şimdi çalan şeridi](assets/images/screenshots/theme-whistler-music.jpg)     |
+| **Netflix teması**                                                                                                                  | **Videolarım (2002)**                                                                                                    |
+| ![Netflix temasında başlat ekranı](assets/images/screenshots/theme-netflix-start.jpg)                                               | ![Media Center 2002 temasında dizi karoları](assets/images/screenshots/theme-2002-videos.jpg)                            |
+| **Profil formu ve doğrulama iletileri**                                                                                             | **Telefon düzeni (üç tema)**                                                                                             |
+| ![Profil ve tercihler formunda iki alanın altında hata iletisi](assets/images/screenshots/profile-form.jpg)                         | ![390 piksel genişlikte üç tema: karolar, bölüm listesi, şimdi çalan ekranı](assets/images/screenshots/phone-layout.jpg) |
+| **Türkçe arayüz ve Çıkış düğmesi**                                                                                                  |                                                                                                                          |
+| ![Türkçe arayüzde Ayarlar › Görünüm sayfası: Dil satırı seçili, sağ üstte Çıkış düğmesi](assets/images/screenshots/language-tr.jpg) |                                                                                                                          |
 
 ### Kullanılan teknolojiler
 
@@ -281,6 +288,10 @@ My TV and Play DVD are omitted rather than faked, same reasoning as Kiyora.
 
 **Search.** Press **/** on any list (or choose _Search…_ in My Videos, My Music and My
 Pictures) and type part of a title, an artist or a file name. Backspace clears the search.
+
+**Exit.** Every screen but the start screen has an Exit button that goes straight back to the
+start screen, the mouse and touch version of the Home key. It sits top right in the 2002 and
+Netflix themes, on the title bar in the Whistler theme, and in the app bar on a phone.
 
 **Profile and preferences.** Settings › _Edit profile…_ opens a form for the display name
 (shown in the Whistler theme's start menu), the slide show interval, the starting volume, the

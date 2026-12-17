@@ -617,6 +617,34 @@
   body[data-theme='netflix'] #now-playing-inset canvas {
     filter: hue-rotate(260deg) saturate(2);
   }
+  /* Çıkış düğmesi: üst menünün altında, bölüm adı ("MY VIDEOS") hizasında sağda; ince beyaz
+     çerçeveli koyu bir düğme, üzerine gelince Netflix kırmızısı. Alt köşeler müzik hapına
+     ve küçük "şimdi çalıyor" kutusuna ayrıldığı için düğme üstte durur. */
+  body[data-theme='netflix'] #exit-button {
+    top: 68px;
+    right: 4vw;
+    height: 32px;
+    gap: 6px;
+    padding: 0 14px 0 10px;
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    border-radius: 3px;
+    background: rgba(0, 0, 0, 0.55);
+    color: #fff;
+    font-size: 14px;
+    font-weight: bold;
+    text-shadow: none;
+  }
+  body[data-theme='netflix'] #exit-button .icon {
+    width: 18px;
+    height: 18px;
+  }
+  body[data-theme='netflix'] #exit-button:hover,
+  body[data-theme='netflix'] #exit-button:focus-visible {
+    background: var(--red);
+    border-color: var(--red);
+    color: #fff;
+    text-shadow: none;
+  }
   /* Bildirim beyaz kutu, siyah yazı */
   body[data-theme='netflix'] #toast {
     background: #fff;

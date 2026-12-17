@@ -151,6 +151,36 @@
   body[data-theme='whistler'] #site-header .window-button:hover {
     filter: brightness(1.15);
   }
+  /* Çıkış düğmesi Luna'da başlık çubuğunun bir düğmesidir: üç pencere düğmesinin (3 x 23
+     piksel + 6 piksel kenar boşluğu = 75 piksel) hemen solunda, onlarla aynı 21 piksel
+     yükseklikte ve aynı mavi gradyanla; ama simgenin yanında yazısı da vardır */
+  body[data-theme='whistler'] #exit-button {
+    top: 4px;
+    right: 82px;
+    height: 21px;
+    gap: 4px;
+    padding: 0 8px 0 5px;
+    border: 1px solid #fff;
+    border-radius: 3px;
+    background: linear-gradient(to bottom, #3c81f3, #1c5fd9 60%, #2d6fe6);
+    color: #fff;
+    font:
+      bold 11px Tahoma,
+      var(--era);
+    text-shadow: none;
+  }
+  body[data-theme='whistler'] #exit-button .icon {
+    width: 13px;
+    height: 13px;
+    stroke-width: 2.4;
+  }
+  body[data-theme='whistler'] #exit-button:hover,
+  body[data-theme='whistler'] #exit-button:focus-visible {
+    background: linear-gradient(to bottom, #3c81f3, #1c5fd9 60%, #2d6fe6);
+    color: #fff;
+    text-shadow: none;
+    filter: brightness(1.15);
+  }
 
   /* temel dosyadaki 2002 geometrisinin bu temanın paylaşmadığı kısımlarını geri al:
      yuvarlak köşeler, renkli karo zeminleri, sabit karo boyutları, kalın yazılar */
@@ -771,6 +801,10 @@
     border: 1px solid #0a246a;
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
     padding: 0 0 6px;
+  }
+  /* Beyaz menüde açık renkli kaydırma çubuğu görünmez; Luna'nın gri tonu kullanılır */
+  body[data-theme='whistler'] .player-menu-list {
+    scrollbar-color: #a7a6aa transparent;
   }
   body[data-theme='whistler'] .player-menu-title {
     background: linear-gradient(to bottom, var(--luna1), var(--luna3) 40%, var(--luna5));

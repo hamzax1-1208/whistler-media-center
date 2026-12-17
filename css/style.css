@@ -1082,6 +1082,46 @@
     }
   }
 
+  /* Çıkış düğmesi (ana menüye dönüş): 2002'de sahnenin sağ üst köşesinde, sol sütundaki
+     komutlar gibi yarı saydam mavi bir levha (slab). Fare üzerine gelince ya da klavyeyle
+     odaklanınca 2002'nin yeşil odak jeli olur. Başlangıç ekranında hidden ile gizlenir. */
+  #exit-button {
+    position: absolute;
+    top: 26px;
+    right: 30px;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 18px 0 14px;
+    border: 0;
+    border-top: 1px solid var(--slab-edge);
+    border-radius: 5px;
+    background: var(--slab);
+    color: var(--lightblue);
+    font: 20px var(--era);
+    cursor: pointer;
+  }
+  /* Ev simgesi çizgiyle çizilir (dolgu yok), rengi yazının rengini izler (currentColor) */
+  #exit-button .icon {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  #exit-button:hover,
+  #exit-button:focus-visible {
+    background: var(--gel);
+    border-top-color: var(--gel-edge);
+    color: var(--offwhite);
+    text-shadow: 0 1px 0 rgba(0, 0, 0, 0.22);
+    outline: none;
+  }
+
   /* ---------------------------------------------------------------- video oynatıcı
      Bütün pencereyi kaplayan siyah katman (z-index 10: sahnenin ve hapın üstünde). Üzerinde
      video, alt kısımda ekran göstergesi (OSD: ad, ilerleme çubuğu, süreler) ve sağ üstte
@@ -1245,6 +1285,17 @@
     box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
     transform: scale(var(--stage-scale));
     transform-origin: top left;
+  }
+  /* Uzun listeler (ör. çok sayıda altyazı parçası) ekrandan taşmasın: liste, pencerenin
+     boyuna göre sınırlanır ve kendi içinde kayar; başlık yerinde kalır. Yükseklik sahne
+     birimiyle yazıldığı için ölçeğe bölünür (menü transform ile büyütülüyor). */
+  .player-menu-list {
+    position: relative; /* satırların offsetTop'u listeye göre olsun (bkz. renderMenu) */
+    max-height: calc((100vh - 200px) / var(--stage-scale) - 50px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
   }
   .player-menu-title {
     font-size: 17px;
