@@ -22,7 +22,7 @@ async function pickFolderWithFeedback() {
     return await mediaSource.pickFolder();
   } catch (error) {
     reportProblem('Opening a folder', error);
-    await showMessage('Folder access', error.message);
+    await showMessage(t('Folder access'), error.message);
     return null;
   }
 }
@@ -54,11 +54,11 @@ function createComputerScreen() {
   // Ortak gezinme ekranı şablonu: soldaki seçenekler (modes) + sağdaki kutucuklar (tiles)
   const screen = createBrowseScreen({
     watermark: 'computer',
-    sectionLabel: 'MY COMPUTER',
-    title: ['My Computer', ''],
+    sectionLabel: t('MY COMPUTER'),
+    title: [t('My Computer'), ''],
     view: 'tiles',
     modes: [],
-    loading: mediaSource.local ? 'Looking at the folders you opened' : 'Looking for drives',
+    loading: t(mediaSource.local ? 'Looking at the folders you opened' : 'Looking for drives'),
   });
 
   /** Klasör seçiciyi açar; bir klasör seçilirse yer listesini yeniler. */
@@ -69,8 +69,8 @@ function createComputerScreen() {
   // Soldaki seçenek listesi: her zaman "Refresh"; yerel kipte en üstte "Open a folder…"
   // (unshift dizinin başına ekler). Sunucu kipinde klasör seçici yoktur, sürücüler listelenir.
   const buildModes = () => {
-    const modes = [{ label: 'Refresh', run: loadPlaces }];
-    if (mediaSource.local) modes.unshift({ label: 'Open a folder…', run: openFolderPicker });
+    const modes = [{ label: t('Refresh'), run: loadPlaces }];
+    if (mediaSource.local) modes.unshift({ label: t('Open a folder…'), run: openFolderPicker });
     return modes;
   };
 
@@ -91,7 +91,7 @@ function createComputerScreen() {
     if (place.missing) {
       const reconnected = await mediaSource.reconnectMissing(place.label);
       if (!reconnected) {
-        showToast('Not reconnected', 1200);
+        showToast(t('Not reconnected'), 1200);
         return;
       }
       scanCache.clear();
@@ -118,16 +118,18 @@ function createComputerScreen() {
         modes: buildModes(),
         items,
         status: computer.status,
-        empty: mediaSource.local
-          ? 'Nothing opened yet. Choose Open a folder… on the left, or drop a folder onto this page.'
-          : 'No drives found.',
+        empty: t(
+          mediaSource.local
+            ? 'Nothing opened yet. Choose Open a folder… on the left, or drop a folder onto this page.'
+            : 'No drives found.',
+        ),
       });
     } catch (error) {
       reportProblem('Loading My Computer', error);
       screen.updateSpec({
         loading: null,
         modes: buildModes(),
-        empty: { title: 'This PC could not be read.', hint: error.message },
+        empty: { title: t('This PC could not be read.'), hint: error.message },
       });
     }
   }
@@ -154,11 +156,12 @@ function createFolderScreen(folderPath) {
 
   const screen = createBrowseScreen({
     watermark: 'computer',
-    sectionLabel: folderName.toUpperCase(),
+    // upper(): dilin kurallarıyla büyük harf (Türkçede "i" -> "İ")
+    sectionLabel: upper(folderName),
     title: [folderName, displayPath],
     view: 'rows',
     modes: [],
-    loading: 'Reading folder',
+    loading: t('Reading folder'),
   });
 
   // Windows'ta yollar büyük / küçük harf duyarsızdır: karşılaştırma küçük harfle yapılır
@@ -179,16 +182,24 @@ function createFolderScreen(folderPath) {
    * @param {{kind: string, name: string}} library kütüphane ({ kind: 'music', name: 'Music' })
    */
   async function toggleLibraryFolder({ kind, name }) {
+    // Kütüphane adı (name) yalnızca Videos, Music ya da Pictures olabilir; bu yüzden her
+    // cümle kütüphane adıyla birlikte sözlükte ayrı durur, yalnızca klasör yolu {path} olarak
+    // sonradan doldurulur
     if (isLibraryFolder(kind)) {
-      const question = `Stop showing "${displayPath}" in My ${name}? Nothing on disk is touched.`;
-      if (!(await confirmAction(`REMOVE ${name.toUpperCase()} FOLDER`, question))) return;
+      const question = t(`Stop showing "{path}" in My ${name}? Nothing on disk is touched.`, {
+        path: displayPath,
+      });
+      if (!(await confirmAction(t(`REMOVE ${name.toUpperCase()} FOLDER`), question))) return;
       roots[kind] = roots[kind].filter((root) => !samePath(root, folderPath));
-      showToast(`Removed from My ${name}`);
+      showToast(t(`Removed from My ${name}`));
     } else {
-      const question = `Add "${displayPath}" to your ${name} library? Everything inside it, including subfolders, will show up in My ${name}.`;
-      if (!(await confirmAction(`USE AS ${name.toUpperCase()} FOLDER`, question))) return;
+      const question = t(
+        `Add "{path}" to your ${name} library? Everything inside it, including subfolders, will show up in My ${name}.`,
+        { path: displayPath },
+      );
+      if (!(await confirmAction(t(`USE AS ${name.toUpperCase()} FOLDER`), question))) return;
       roots[kind].push(folderPath);
-      showToast(`Added to My ${name}`);
+      showToast(t(`Added to My ${name}`));
     }
     // Önce kalıcı depolamaya yaz, sonra önbelleği temizle ve seçenekleri yeniden çiz
     // ("Use as ... folder" satırının işareti açık / kapalı olarak güncellenir)
@@ -202,11 +213,14 @@ function createFolderScreen(folderPath) {
    * Diskteki hiçbir şey değişmez. Onaydan sonra bir önceki ekrana dönülür.
    */
   async function forgetThisFolder() {
-    const question = `Forget "${displayPath}"? The browser drops its access; nothing on disk is touched.`;
-    if (!(await confirmAction('FORGET FOLDER', question))) return;
+    const question = t(
+      'Forget "{path}"? The browser drops its access; nothing on disk is touched.',
+      { path: displayPath },
+    );
+    if (!(await confirmAction(t('FORGET FOLDER'), question))) return;
     await mediaSource.forgetFolder(folderPath);
     scanCache.clear();
-    showToast(`Forgot "${displayPath}"`);
+    showToast(t('Forgot "{path}"', { path: displayPath }));
     goBack();
   }
 
@@ -248,32 +262,32 @@ function createFolderScreen(folderPath) {
     const songs = entriesOfKind('audio');
     const pictures = entriesOfKind('image');
     const modes = [];
-    if (listing && listing.parent) modes.push({ label: 'Up one level', run: () => goBack() });
+    if (listing && listing.parent) modes.push({ label: t('Up one level'), run: () => goBack() });
     modes.push(
-      { label: 'Sort by name', isOn: sortBy === 'name', run: selectSort('name') },
-      { label: 'Sort by date', isOn: sortBy === 'date', run: selectSort('date') },
+      { label: t('Sort by name'), isOn: sortBy === 'name', run: selectSort('name') },
+      { label: t('Sort by date'), isOn: sortBy === 'date', run: selectSort('date') },
     );
     if (videos.length > 0) {
       modes.push({
-        label: `Play all videos (${videos.length})`,
+        label: t('Play all videos ({count})', { count: videos.length }),
         run: () => videoPlayer.open(videos.map(toFolderPlayerItem), 0),
       });
     }
     if (songs.length > 0) {
       modes.push({
-        label: `Play all music (${songs.length})`,
+        label: t('Play all music ({count})', { count: songs.length }),
         run: () => playFolderMusic(songs, 0),
       });
     }
     if (pictures.length > 0) {
       modes.push({
-        label: `Slide show (${pictures.length})`,
+        label: t('Slide show ({count})', { count: pictures.length }),
         run: () => photoViewer.open(pictures, 0, true),
       });
     }
     for (const library of LIBRARIES) {
       modes.push({
-        label: `Use as ${library.name} folder`,
+        label: t(`Use as ${library.name} folder`),
         isOn: isLibraryFolder(library.kind),
         run: () => toggleLibraryFolder(library),
       });
@@ -281,7 +295,7 @@ function createFolderScreen(folderPath) {
     // Yalnızca kullanıcının doğrudan açtığı klasör (içindeki bir alt klasör değil)
     // unutulabilir; yolda "/" yoksa bu klasör bir köktür
     if (mediaSource.local && !folderPath.includes('/')) {
-      modes.push({ label: 'Forget this folder', run: forgetThisFolder });
+      modes.push({ label: t('Forget this folder'), run: forgetThisFolder });
     }
     return modes;
   }
@@ -363,7 +377,7 @@ function createFolderScreen(folderPath) {
       loading: null,
       modes: buildModes(),
       items: sortedEntries.map((entry) => createEntryRow(entry, sortedEntries)),
-      empty: 'Nothing playable in this folder. Only folders and media files are shown.',
+      empty: t('Nothing playable in this folder. Only folders and media files are shown.'),
     });
   }
 
@@ -379,8 +393,8 @@ function createFolderScreen(folderPath) {
       reportProblem(`Opening ${displayPath}`, error);
       screen.updateSpec({
         loading: null,
-        modes: [{ label: 'Up one level', run: () => goBack() }],
-        empty: { title: "Can't open this folder.", hint: error.message },
+        modes: [{ label: t('Up one level'), run: () => goBack() }],
+        empty: { title: t("Can't open this folder."), hint: error.message },
       });
     });
   return screen;

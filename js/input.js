@@ -278,7 +278,7 @@ document.addEventListener('mousedown', (event) => {
   // (ör. "Xbox Wireless Controller (STANDARD GAMEPAD ...)" -> "Xbox Wireless Controller")
   window.addEventListener('gamepadconnected', (event) => {
     const controllerName = event.gamepad.id.split('(')[0].trim();
-    showToast(`Controller connected: ${controllerName}`, 2000);
+    showToast(t('Controller connected: {name}', { name: controllerName }), 2000);
   });
   requestAnimationFrame(pollGamepads);
 })();
@@ -309,12 +309,12 @@ function installDropTarget() {
     // klasörler sunucunun diskinden okunur, bırakılan dosyalar oraya ulaşamaz
     if (!mediaSource.local || !mediaSource.fromDrop) {
       showToast(
-        'Drop works when the page reads your folders itself (Settings › Look › Source)',
+        t('Drop works when the page reads your folders itself (Settings › Look › Source)'),
         2500,
       );
       return;
     }
-    showToast('Reading the dropped folder…', 2000);
+    showToast(t('Reading the dropped folder…'), 2000);
     let openedFolders = [];
     try {
       // dataTransfer: bırakılan öğelerin listesi; source.js bunları klasör nesnelerine çevirir
@@ -322,11 +322,11 @@ function installDropTarget() {
     } catch (error) {
       // Okuma hatası: konsola not et ve kullanıcıya kısa bir açıklama göster
       reportProblem('Reading a dropped folder', error);
-      showToast(`Could not read that: ${error.message}`, 2500);
+      showToast(t('Could not read that: {reason}', { reason: error.message }), 2500);
       return;
     }
     if (openedFolders.length === 0) {
-      showToast('Nothing usable was dropped', 1500);
+      showToast(t('Nothing usable was dropped'), 1500);
       return;
     }
     // Eski tarama sonuçlarını unut: kütüphaneler yeni klasörle baştan taransın

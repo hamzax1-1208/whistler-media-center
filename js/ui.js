@@ -98,10 +98,11 @@ function showDialog({ title, text, buttons = ['Yes', 'No'], defaultIndex = 0 }) 
     };
     dialogTitle.textContent = title;
     dialogText.textContent = text;
-    // Önceki kutunun düğmelerini sil, her yazı için yeni bir <button> oluştur
+    // Önceki kutunun düğmelerini sil, her yazı için yeni bir <button> oluştur. Düğme yazıları
+    // her zaman koddaki sabit sözcüklerdir (Yes, Later ...); bu yüzden burada çevrilir
     dialogButtons.replaceChildren();
     buttons.forEach((label, index) => {
-      const button = createElement('button', 'slab dialog-button', label);
+      const button = createElement('button', 'slab dialog-button', t(label));
       button.type = 'button';
       button.dataset.index = String(index);
       dialogButtons.appendChild(button);
@@ -304,7 +305,7 @@ function setVolume(percent, { announce = true, save = true } = {}) {
   for (const mediaElement of [selectElement('#music-audio'), selectElement('#video')]) {
     mediaElement.volume = level / 100;
   }
-  if (announce) showToast(`Volume ${level}%`, 900);
+  if (announce) showToast(t('Volume {level}%', { level }), 900);
   if (save) {
     // Kullanıcı tuşa basılı tutarken her adımda localStorage'a yazılmaz: kayıt 600 ms
     // ertelenir ve her yeni basışta zamanlayıcı baştan kurulur ("debounce"). Böylece
@@ -341,6 +342,6 @@ function toggleFullscreen() {
   }
   document.documentElement.requestFullscreen().catch((error) => {
     reportProblem('Entering full screen', error);
-    showToast('This browser did not allow full screen');
+    showToast(t('This browser did not allow full screen'));
   });
 }

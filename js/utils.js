@@ -97,7 +97,8 @@ function cloneTemplate(templateId) {
   if (!(template instanceof HTMLTemplateElement) || !template.content.firstElementChild) {
     throw new Error(`Template "${templateId}" is missing from index.html`);
   }
-  return template.content.firstElementChild.cloneNode(true);
+  // Kopyadaki arayüz yazıları seçili dile çevrilir (i18n.js); İngilizcede bir şey değişmez
+  return translateElement(template.content.firstElementChild.cloneNode(true));
 }
 
 // SVG öğeleri HTML'den farklı bir ad alanında (namespace) oluşturulmalıdır
@@ -218,14 +219,14 @@ function formatBytes(byteCount) {
 }
 
 /**
- * Bir zaman damgasını kullanıcının tarayıcı dilinde uzun tarih olarak yazar
- * (ör. "17 Aralık 2026" ya da "December 17, 2026"; undefined dil = tarayıcının dili).
+ * Bir zaman damgasını arayüzün dilinde uzun tarih olarak yazar (ör. Türkçede "17 Aralık
+ * 2026", İngilizcede "December 17, 2026"; currentLocale() i18n.js'tedir).
  * @param {number} timestamp 1970'ten bu yana geçen milisaniye
  * @returns {string} biçimlenmiş tarih; zaman damgası yoksa boş metin
  */
 function formatDate(timestamp) {
   if (!timestamp) return '';
-  return new Date(timestamp).toLocaleDateString(undefined, {
+  return new Date(timestamp).toLocaleDateString(currentLocale(), {
     month: 'long',
     day: 'numeric',
     year: 'numeric',
@@ -233,12 +234,15 @@ function formatDate(timestamp) {
 }
 
 /**
- * Arayüz metinleri İngilizce olduğundan İngilizce çoğul eki ekler: "1 song", "3 songs".
+ * Adet ile sözcüğü birlikte yazar. İngilizcede çoğul eki eklenir: "1 song", "3 songs".
+ * Türkçede sayıdan sonra ad tekil kalır ("3 şarkı"), bu yüzden yalnızca sözcüğün Türkçesi
+ * yazılır (sözlükte tekil hâli: 'song' -> 'şarkı').
  * @param {number} count adet
- * @param {string} word tekil sözcük
+ * @param {string} word İngilizce tekil sözcük
  * @returns {string} adet ve doğru biçimdeki sözcük
  */
 function pluralize(count, word) {
+  if (currentLanguage === 'tr') return `${count} ${t(word)}`;
   return `${count} ${word}${count === 1 ? '' : 's'}`;
 }
 

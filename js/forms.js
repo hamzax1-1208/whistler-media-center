@@ -39,6 +39,7 @@ const DISPLAY_NAME_PATTERN = /^\p{L}(?:[\p{L}\p{N}._'-]| (?! ))*$/u;
 const TEXT_FIELD_PATTERNS = {
   displayName: {
     pattern: DISPLAY_NAME_PATTERN,
+    // İleti, gösterileceği anda çevrilir (dil sonradan değişebilir); burada yalnızca anahtar durur
     message:
       "Display name must start with a letter and may only use letters, digits, single spaces and . - _ '",
   },
@@ -66,7 +67,8 @@ const formPanel = (() => {
   function fieldLabel(field) {
     // field.labels, alana for="..." ile bağlı <label> öğelerinin listesidir
     const label = field.labels && field.labels[0];
-    return label ? label.textContent.replace(/\s*\(.*\)$/, '') : 'This field';
+    // Etiketin metni sayfadaki (çevrilmiş) hâlidir; böylece ileti de seçili dilde olur
+    return label ? label.textContent.replace(/\s*\(.*\)$/, '') : t('This field');
   }
 
   /**
@@ -83,31 +85,34 @@ const formPanel = (() => {
     const value = field.value.trim();
     // Sayı alanına sayı olmayan bir şey yazılırsa tarayıcı value'yu boş verir; bunu
     // "boş" iletisiyle karıştırmamak için validity.badInput ayrıca denetlenir
-    if (field.validity.badInput) return `${label} must be a number.`;
-    if (field.required && value === '') return `${label} cannot be empty.`;
+    if (field.validity.badInput) return t('{label} must be a number.', { label });
+    if (field.required && value === '') return t('{label} cannot be empty.', { label });
     // Zorunlu olmayan boş alan geçerlidir; diğer kurallara bakmaya gerek yok
     if (value === '') return '';
     // minLength / maxLength, HTML'deki minlength / maxlength niteliklerinin değeridir
     // (nitelik yoksa tarayıcı -1 verir, bu yüzden "> 0" denetimi yapılır)
     if (field.minLength > 0 && value.length < field.minLength) {
-      return `${label} needs at least ${field.minLength} characters.`;
+      return t('{label} needs at least {count} characters.', { label, count: field.minLength });
     }
     if (field.maxLength > 0 && value.length > field.maxLength) {
-      return `${label} can be at most ${field.maxLength} characters long.`;
+      return t('{label} can be at most {count} characters long.', {
+        label,
+        count: field.maxLength,
+      });
     }
     // Bu alan için bir RegExp deseni tanımlıysa değer desene uymalı
     const textRule = TEXT_FIELD_PATTERNS[field.name];
-    if (textRule && !textRule.pattern.test(value)) return textRule.message;
+    if (textRule && !textRule.pattern.test(value)) return t(textRule.message);
     // Sayı alanları: sonlu bir tam sayı olmalı ve min / max sınırlarının içinde kalmalı
     if (field.type === 'number') {
       const number = Number(value);
-      if (!Number.isFinite(number)) return `${label} must be a number.`;
-      if (!Number.isInteger(number)) return `${label} must be a whole number.`;
+      if (!Number.isFinite(number)) return t('{label} must be a number.', { label });
+      if (!Number.isInteger(number)) return t('{label} must be a whole number.', { label });
       if (field.min !== '' && number < Number(field.min)) {
-        return `${label} cannot be less than ${field.min}.`;
+        return t('{label} cannot be less than {limit}.', { label, limit: field.min });
       }
       if (field.max !== '' && number > Number(field.max)) {
-        return `${label} cannot be more than ${field.max}.`;
+        return t('{label} cannot be more than {limit}.', { label, limit: field.max });
       }
     }
     return '';
@@ -171,7 +176,7 @@ const formPanel = (() => {
   function parseWholeNumber(text, label) {
     const number = Number(text);
     if (text === null || String(text).trim() === '' || !Number.isInteger(number)) {
-      throw new TypeError(`${label} must be a whole number.`);
+      throw new TypeError(t('{label} must be a whole number.', { label }));
     }
     return number;
   }
@@ -186,8 +191,8 @@ const formPanel = (() => {
     const data = new FormData(profileForm);
     return {
       displayName: String(data.get('displayName')).trim(),
-      slideshowSeconds: parseWholeNumber(data.get('slideshowSeconds'), 'Slide show interval'),
-      volume: parseWholeNumber(data.get('startVolume'), 'Starting volume'),
+      slideshowSeconds: parseWholeNumber(data.get('slideshowSeconds'), t('Slide show interval')),
+      volume: parseWholeNumber(data.get('startVolume'), t('Starting volume')),
       subtitleLang: String(data.get('subtitleLanguage')),
       clock24: data.get('clock24Hour') === 'on',
     };
@@ -290,7 +295,9 @@ const formPanel = (() => {
         // TypeError ise iletisi zaten kullanıcıya göre yazılmıştır; değilse genel bir ileti.
         reportProblem('Reading the form', error);
         showToast(
-          error instanceof TypeError ? error.message : 'That could not be saved. Check the fields.',
+          error instanceof TypeError
+            ? error.message
+            : t('That could not be saved. Check the fields.'),
           2500,
         );
       }

@@ -33,26 +33,34 @@ async function reconnectFolders() {
   // canRememberFolders: tarayıcı klasör erişimini saklayabiliyor mu (Chrome/Edge: evet)
   if (mediaSource.canRememberFolders) {
     const answer = await showDialog({
-      title: 'Reconnect folders',
-      text: 'The browser remembers your folders but needs your OK before reading them again this session.',
+      title: t('Reconnect folders'),
+      text: t(
+        'The browser remembers your folders but needs your OK before reading them again this session.',
+      ),
       buttons: ['Reconnect', 'Later'],
     });
     // showDialog basılan düğmenin sırasını döndürür: 0 = "Reconnect", 1 = "Later"
     if (answer !== 0) return;
     const reconnected = await mediaSource.reconnect();
-    showToast(reconnected ? 'Folders reconnected' : 'Some folders were not reconnected', 1600);
+    showToast(t(reconnected ? 'Folders reconnected' : 'Some folders were not reconnected'), 1600);
   } else {
     // Firefox / Safari: erişimi kaybolan her klasör için kullanıcıdan sırayla yeniden seçim iste
     for (const folderName of mediaSource.missingFolders()) {
       const answer = await showDialog({
-        title: 'Pick the folder again',
-        text: `This browser doesn't keep folder access between sessions. Pick "${folderName}" again to carry on where you left off, or drop it onto the page.`,
+        title: t('Pick the folder again'),
+        text: t(
+          'This browser doesn\'t keep folder access between sessions. Pick "{name}" again to carry on where you left off, or drop it onto the page.',
+          { name: folderName },
+        ),
         buttons: ['Pick folder', 'Later'],
       });
       // "Later" denirse kalan klasörleri de sormadan döngüden çık; kullanıcı sonra seçebilir
       if (answer !== 0) break;
       const reconnected = await mediaSource.reconnectMissing(folderName);
-      showToast(reconnected ? `${folderName} reconnected` : `${folderName} not reconnected`, 1500);
+      showToast(
+        t(reconnected ? '{name} reconnected' : '{name} not reconnected', { name: folderName }),
+        1500,
+      );
     }
   }
   // eski tarama sonuçları erişimsiz klasörlere göre üretilmişti: temizle ve ekranı yeniden çiz
@@ -76,7 +84,7 @@ async function loadSavedState() {
   } catch (error) {
     // teknik ayrıntı konsola, anlaşılır ileti ekrana
     reportProblem('Loading the saved state', error);
-    showToast('Your saved settings could not be read; starting fresh', 3000);
+    showToast(t('Your saved settings could not be read; starting fresh'), 3000);
   }
   // null / undefined koruması: eksik parça varsa boş yapıyla tamamla
   appState.roots = appState.roots || { videos: [], music: [], pictures: [] };
@@ -90,11 +98,15 @@ async function loadSavedState() {
  * yüklenir.
  */
 async function startApp() {
+  // 0. Dil: kayıtlı durum henüz yokken tarayıcının diline göre (erken bir hata iletisi de
+  //    doğru dilde çıksın); durum yüklenince kayıtlı dil seçimiyle yeniden uygulanır
+  applyLanguage();
   // 1. Kaynak seçimi: sayfa server.js tarafından mı sunuluyor, yoksa tarayıcı klasörleri mi?
   mediaSource = await Source.detect();
   // 2. localStorage'daki kayıtlı durumu belleğe (appState) al
   await loadSavedState();
-  // 3. Görünüm: kayıtlı temayı <body> üzerine uygula, kayıtlı ses düzeyini sessizce ayarla
+  // 3. Görünüm: kayıtlı dili ve temayı uygula, kayıtlı ses düzeyini sessizce ayarla
+  applyLanguage();
   applyTheme();
   setVolume(getSetting('volume'), { announce: false, save: false });
   // 4. İlk ekran: başlat menüsü. Ekran yığınının en altında hep bu ekran durur.
@@ -123,8 +135,10 @@ async function startApp() {
   // yenilenmesi gerekiyorsa yeniden bağlanma sorusunu sor.
   if (mediaSource.local && !mediaSource.isSupported()) {
     await showMessage(
-      'Folder access',
-      'This browser cannot open folders at all. Use Chrome, Edge, Firefox or Safari, or run the optional server.js.',
+      t('Folder access'),
+      t(
+        'This browser cannot open folders at all. Use Chrome, Edge, Firefox or Safari, or run the optional server.js.',
+      ),
     );
   } else if (mediaSource.local && mediaSource.needsReconnect) {
     await reconnectFolders();
@@ -135,5 +149,8 @@ async function startApp() {
 // kullanıcıya sayfayı yenilemesini söyleyen bir ileti kutusu göster.
 startApp().catch((error) => {
   reportProblem('Starting Whistler', error);
-  showMessage('Whistler could not start', `${error.message}\nReload the page to try again.`);
+  showMessage(
+    t('Whistler could not start'),
+    t('{reason}\nReload the page to try again.', { reason: error.message }),
+  );
 });

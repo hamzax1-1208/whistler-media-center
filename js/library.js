@@ -65,19 +65,28 @@ async function scanRoots(roots, kinds) {
  * @returns {{ title: string, hint: string }} başlık ve yol gösteren açıklama
  */
 function describeMissingRoots(libraryName) {
-  const title = `No ${libraryName} folders yet.`;
+  // libraryName yalnızca üç değerden biri olabildiği için her cümle, kütüphane adı içine
+  // yerleşmiş hâliyle sözlükte ayrı ayrı durur (Türkçede ad, cümlenin içinde ek alır)
+  const title = t(`No ${libraryName} folders yet.`);
   if (!mediaSource.local) {
     return {
       title,
-      hint: `Go to My Computer, open a folder, and choose "Use as ${libraryName} folder" from the left column. Or import Kiyora's folders from Settings.`,
+      hint: t(
+        `Go to My Computer, open a folder, and choose "Use as ${libraryName} folder" from the left column. Or import Kiyora's folders from Settings.`,
+      ),
     };
   }
-  const memoryNote = mediaSource.canRememberFolders
-    ? 'The browser remembers it; nothing gets installed.'
-    : 'This browser forgets folders between sessions, so you pick again next time.';
+  const memoryNote = t(
+    mediaSource.canRememberFolders
+      ? 'The browser remembers it; nothing gets installed.'
+      : 'This browser forgets folders between sessions, so you pick again next time.',
+  );
   return {
     title,
-    hint: `Choose Add a folder… and pick the folder your ${libraryName.toLowerCase()} are in, or drop it onto this page. ${memoryNote}`,
+    hint: t(
+      `Choose Add a folder… and pick the folder your ${libraryName.toLowerCase()} are in, or drop it onto this page. {note}`,
+      { note: memoryNote },
+    ),
   };
 }
 
@@ -137,7 +146,7 @@ function isFolderInLibrary(libraryKind, folderPath) {
  * @returns {object[]} yeni seçenek listesi
  */
 function withAddFolderMode(modes, addFolder, isLibraryEmpty) {
-  const addFolderMode = { label: 'Add a folder…', run: addFolder };
+  const addFolderMode = { label: t('Add a folder…'), run: addFolder };
   return isLibraryEmpty ? [addFolderMode, ...modes] : [...modes, addFolderMode];
 }
 
@@ -210,15 +219,28 @@ async function addFolderToLibraries(folder, wantedKind) {
   }
 
   // Kütüphane adlarını okunur bir listeye çevirir: "My Videos, My Music and My Pictures".
-  // Düzenli ifade son virgülü (ardından başka virgül gelmeyen) " and " ile değiştirir.
+  // Düzenli ifade son virgülü (ardından başka virgül gelmeyen) " and " ile değiştirir
+  // (Türkçede " ve "). $1, düzenli ifadedeki ilk parantez grubunun (son adın) yerini tutar.
   const listNames = (libraries) =>
     libraries
-      .map((library) => `My ${library.name}`)
+      .map((library) => t(`My ${library.name}`))
       .join(', ')
-      .replace(/, ([^,]*)$/, ' and $1');
-  if (added.length > 0) return `${folder.name} is now in ${listNames(added)}`;
-  if (fitting.length > 0) return `${folder.name} is already in ${listNames(fitting)}`;
-  return `Opened ${folder.name}, but found no videos, music or pictures in it`;
+      .replace(/, ([^,]*)$/, `${t(' and ')}$1`);
+  if (added.length > 0) {
+    return t('{folder} is now in {libraries}', {
+      folder: folder.name,
+      libraries: listNames(added),
+    });
+  }
+  if (fitting.length > 0) {
+    return t('{folder} is already in {libraries}', {
+      folder: folder.name,
+      libraries: listNames(fitting),
+    });
+  }
+  return t('Opened {folder}, but found no videos, music or pictures in it', {
+    folder: folder.name,
+  });
 }
 
 // ---------------------------------------------------------------- dosya adlarını okuma
@@ -570,13 +592,13 @@ function trackFromFile(file) {
     path: file.path,
     name: file.name,
     title: tags.title || stripExtension(file.name),
-    artist: tags.artist || tags.albumArtist || 'Unknown artist',
+    artist: tags.artist || tags.albumArtist || t('Unknown artist'),
     album: tags.album || folderDisplayName(folder),
-    albumArtist: tags.albumArtist || tags.artist || 'Unknown artist',
+    albumArtist: tags.albumArtist || tags.artist || t('Unknown artist'),
     year: tags.year,
     trackNumber: tags.track,
     discNumber: tags.disc || 1,
-    genre: tags.genre || 'Unknown genre',
+    genre: tags.genre || t('Unknown genre'),
     duration: tags.duration,
     // Kapak: dosyaya gömülü resim ya da aynı klasördeki ayrı bir kapak resmi dosyası
     hasCover: Boolean(tags.cover || tags.folderCover),

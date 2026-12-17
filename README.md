@@ -56,8 +56,9 @@ ve onu içindeki dosya türüne göre kendiliğinden doğru kütüphaneye ekler;
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
 | HTML5                                      | `index.html`: semantik iskelet, iki form, SVG simge seti, her ekran için `<template>`                                 |
 | CSS3                                       | `css/`: cascade layers (`@layer`), CSS değişkenleri, grid / flexbox, medya sorguları (telefon düzeni)                 |
-| JavaScript (ES2022, saf)                   | `js/`: 20 betik, çerçeve ve derleme adımı yok; `const` / `let`, `async` / `await`, sınıfsız modül desenleri           |
+| JavaScript (ES2022, saf)                   | `js/`: 21 betik, çerçeve ve derleme adımı yok; `const` / `let`, `async` / `await`, sınıfsız modül desenleri           |
 | localStorage                               | Ayarlar, kütüphane klasörleri ve kaldığı yer kayıtları (aşağıda ayrıntılı)                                            |
+| Arayüz dili (i18n)                         | `js/i18n.js`: İngilizce / Türkçe sözlük, `t()` çevirisi, `Intl` ile Türkçe tarih ve büyük harf (İ)                    |
 | IndexedDB                                  | JSON'a çevrilemeyen klasör erişim anahtarları (`FileSystemDirectoryHandle`), küçük resim / etiket / altyazı önbelleği |
 | File System Access API                     | Kullanıcının seçtiği klasörü sunucusuz okumak (Chrome, Edge); diğer tarayıcılarda `<input webkitdirectory>`           |
 | HTML5 `<video>` / `<audio>`, Web Audio API | Oynatma, WebVTT altyazılar, müzik görselleştiricisi, arayüz sesleri                                                   |
@@ -87,15 +88,16 @@ Uygulama localStorage'da iki anahtar kullanır:
     "fmj3k2a9x/Videos/Shrek (2001).mkv": { "t": 1312.4, "done": false },
     "fmj3k2a9x/Videos/Test Show/Test Show - 01.mkv": { "t": 0, "done": true }
   },
-  "settings": { "theme": "netflix", "displayName": "Hamza", "volume": 70, "clock24": true }
+  "settings": { "theme": "netflix", "language": "tr", "displayName": "Hamza", "clock24": true }
 }
 ```
 
 - `roots`: her kütüphanenin klasörleri. İlk parça (`fmj3k2a9x`) açılan klasörün kimliğidir;
   klasörün kendisine erişim anahtarı JSON'a çevrilemediği için IndexedDB'de bu kimlikle durur.
 - `resume`: video yoluna göre kaldığı saniye (`t`) ve sonuna kadar izlendi mi (`done`).
-- `settings`: yalnızca varsayılandan farklı olan ayarlar; okunmayan her ayar
-  `DEFAULT_SETTINGS` değerine düşer (`getSetting`, `js/state.js`).
+- `settings`: yalnızca kullanıcının değiştirdiği ayarlar; hiç değiştirilmemiş her ayar
+  `DEFAULT_SETTINGS` değerine düşer (`getSetting`, `js/state.js`). `language` (`'en'` / `'tr'`)
+  hiç seçilmemişse tarayıcının diline göre belirlenir.
 
 **Okuma, boş durum ve hata.** `loadState` (`js/source.js`) `localStorage.getItem` sonucu
 `null` ise (ilk ziyaret) `'{}'` kullanır ve eksik parçaları `createEmptyState()` ile tamamlar;
@@ -129,6 +131,7 @@ tarayıcı kapatılıp açıldığında hepsi yerinde kalır.
 | **Dosya yolu ve büyük/küçük harf** | `index.html` içindeki bütün `src` / `href` yolları depodaki dosya adlarıyla harfi harfine karşılaştırıldı; hepsi göreli (`css/…`, `js/…`, `assets/…`)                                                                                                                                                                                  |
 | **README ve commit geçmişi**       | Bu dosya: proje adı, özet, ekran görüntüleri, teknolojiler, localStorage yapısı, canlı link; her aşama ayrı ve anlamlı commit'lerle                                                                                                                                                                                                    |
 | **Yorum satırları**                | Bütün JavaScript, CSS ve HTML dosyalarında Türkçe ve ayrıntılı: her dosyanın başında görevini anlatan bir blok, fonksiyonların üstünde JSDoc (`@param`, `@returns`), karmaşık satırların yanında "neden" notları. localStorage okuma / yazma (`loadState`, `saveState`) ve DOM işlemleri (`cloneTemplate`, `delegateItemEvents`) dahil |
+| **Türkçe arayüz**                  | Ayarlar › Look › Language (Görünüm › Dil): English / Türkçe. Menüler, düğmeler, iletiler, formlar ve Hakkında sayfası anında değişir, sayfa yenilenmez (klasör izinleri kaybolmaz); seçim localStorage'a kaydedilir, ilk ziyarette tarayıcı Türkçeyse Türkçe açılır. Kullanıcı verisi (dosya, klasör, albüm adları) çevrilmez          |
 
 ### 2. Aşama kontrol listesi: hangi madde nerede?
 
@@ -177,6 +180,7 @@ css/
 js/
   main.js                   giriş noktası: uygulamayı başlatır
   utils.js                  yardımcılar: DOM, biçimlendirme, yol, sıralama
+  i18n.js                   arayüz dili: İngilizce / Türkçe sözlük ve t()
   state.js                  ayarlar, kütüphane klasörleri, temalar
   ui.js                     bildirim, ileti kutusu, sesler, ses düzeyi, tam ekran
   forms.js                  form doğrulama ve değer dönüştürme
@@ -255,6 +259,14 @@ because the proportions are the design. Netflix goes fluid. On a phone, or in a 
 narrower than 760px, every theme becomes one scrolling column with an app bar and a back
 button; the colours stay with the theme.
 
+## Two languages
+
+Settings › Look › Language switches between English and Türkçe. Every menu, button, message,
+form and the About page changes at once, without a reload, so folders you opened stay open.
+The choice is saved; on a first visit a Turkish browser gets Türkçe. File, folder, album and
+artist names are your data and are never translated. All strings live in `js/i18n.js`, keyed
+by their English text.
+
 ## What's in it
 
 | Start menu  | What it does                                                                                                                                                                                                        |
@@ -263,7 +275,7 @@ button; the colours stay with the theme.
 | My Music    | Albums / Artists / Songs / Genres from real tags, embedded or folder cover art, now-playing with a Web Audio spectrum, queue, shuffle, repeat, keeps playing while you browse                                       |
 | My Pictures | Folder tiles as 2x2 contact sheets, slide show with Ken Burns drift                                                                                                                                                 |
 | My Computer | The folders you opened (or, in server mode, every drive). Any media file plays from here; any folder can be made a library folder from its left column                                                              |
-| Settings    | Clock, slide show, subtitles, theme, library folders, source, and the profile form                                                                                                                                  |
+| Settings    | Clock, slide show, subtitles, theme, language, library folders, source, and the profile form                                                                                                                        |
 
 My TV and Play DVD are omitted rather than faked, same reasoning as Kiyora.
 

@@ -175,7 +175,9 @@ function groupIntoSeries(files, roots) {
  */
 function episodeLabel(file) {
   if (file.episodeTitle) return file.episodeTitle;
-  if (file.episode !== null && file.episode !== undefined) return `Episode ${file.episode}`;
+  if (file.episode !== null && file.episode !== undefined) {
+    return t('Episode {number}', { number: file.episode });
+  }
   return parseReleaseTitle(file.name).title;
 }
 
@@ -237,7 +239,7 @@ function createEpisodeRow(file, queue) {
 function createVideosScreen() {
   // Video kütüphanesinin kökleri (localStorage'dan yüklenen durumdan); yoksa boş dizi
   const roots = appState.roots.videos || [];
-  const NOTHING_FOUND = 'No videos found in your folders.';
+  const NOTHING_FOUND = t('No videos found in your folders.');
   let files = []; // taranan bütün video dosyaları
   let allSeries = []; // gruplanmış diziler ve filmler
   let view = 'series'; // görünüm: 'series', 'folders' ya da 'recent'
@@ -246,12 +248,12 @@ function createVideosScreen() {
   // searchable: true -> bu ekranda arama formu açılabilir
   const screen = createBrowseScreen({
     watermark: 'videos',
-    sectionLabel: 'MY VIDEOS',
-    title: ['My Videos', ''],
+    sectionLabel: t('MY VIDEOS'),
+    title: [t('My Videos'), ''],
     view: 'tiles',
     modes: [],
     searchable: true,
-    loading: 'Looking through your video folders',
+    loading: t('Looking through your video folders'),
   });
 
   // Görünüm ve sıralama seçenekleri için fonksiyon üreten fonksiyonlar (closure)
@@ -267,11 +269,11 @@ function createVideosScreen() {
   const buildModes = () =>
     withAddFolderMode(
       [
-        { label: 'Series', isOn: view === 'series', run: selectView('series') },
-        { label: 'Folders', isOn: view === 'folders', run: selectView('folders') },
-        { label: 'Recently added', isOn: view === 'recent', run: selectView('recent') },
-        { label: 'Sort by name', isOn: sortBy === 'name', run: selectSort('name') },
-        { label: 'Sort by date', isOn: sortBy === 'date', run: selectSort('date') },
+        { label: t('Series'), isOn: view === 'series', run: selectView('series') },
+        { label: t('Folders'), isOn: view === 'folders', run: selectView('folders') },
+        { label: t('Recently added'), isOn: view === 'recent', run: selectView('recent') },
+        { label: t('Sort by name'), isOn: sortBy === 'name', run: selectSort('name') },
+        { label: t('Sort by date'), isOn: sortBy === 'date', run: selectSort('date') },
       ],
       addFolder,
       roots.length === 0,
@@ -294,7 +296,7 @@ function createVideosScreen() {
       return {
         label: group.title,
         kind: 'video',
-        title: [group.title, group.year ? `Film · ${group.year}` : 'Film'],
+        title: [group.title, group.year ? `${t('Film')} · ${group.year}` : t('Film')],
         thumb: () => videoThumbnails.forVideo(film),
         run: () => videoPlayer.open([toPlayerItem(film)], 0),
       };
@@ -319,7 +321,7 @@ function createVideosScreen() {
     const filmCount = allSeries.filter((group) => group.isFilm).length;
     const seriesCount = allSeries.length - filmCount;
     const parts = [pluralize(files.length, 'video')];
-    if (seriesCount > 0) parts.push(`${seriesCount} series`);
+    if (seriesCount > 0) parts.push(t('{count} series', { count: seriesCount }));
     if (filmCount > 0) parts.push(pluralize(filmCount, 'film'));
     return parts.join(' · ');
   }
@@ -410,7 +412,7 @@ function createVideosScreen() {
     reportProblem('Loading My Videos', error);
     screen.updateSpec({
       loading: null,
-      empty: { title: 'Your videos could not be read.', hint: error.message },
+      empty: { title: t('Your videos could not be read.'), hint: error.message },
     });
   }
 
@@ -423,7 +425,7 @@ function createVideosScreen() {
       return;
     }
     if (!(await pickFolderIntoLibraries('videos'))) return;
-    screen.updateSpec({ loading: 'Looking through your video folders', items: [] });
+    screen.updateSpec({ loading: t('Looking through your video folders'), items: [] });
     await loadLibrary().catch(showLoadProblem);
   }
 
@@ -467,8 +469,11 @@ function createEpisodesScreen(series) {
    * yeniden çizilir; satırlardaki işaretler hemen dolu daireye döner.
    */
   async function markAllWatched() {
-    const question = `Mark all ${episodes.length} episodes of ${series.title} as watched?`;
-    if (!(await confirmAction('MARK AS WATCHED', question))) return;
+    const question = t('Mark all {count} episodes of {series} as watched?', {
+      count: episodes.length,
+      series: series.title,
+    });
+    if (!(await confirmAction(t('MARK AS WATCHED'), question))) return;
     for (const episode of episodes) await saveResumePoint(episode.path, { t: 0, done: true });
     showEpisodes();
   }
@@ -476,18 +481,18 @@ function createEpisodesScreen(series) {
   // Soldaki seçenekler: oynat, baştan oynat, üç sıralama ve hepsini izlendi işaretle
   const buildModes = () => [
     {
-      label: 'Play',
+      label: t('Play'),
       run: () => {
         // İzlenmemiş ilk bölümden devam et; hepsi izlendiyse ilk bölümden başla
         const nextEpisode = episodes.find((episode) => !isWatched(episode)) || episodes[0];
         videoPlayer.open(episodes.map(toPlayerItem), episodes.indexOf(nextEpisode));
       },
     },
-    { label: 'Play from start', run: () => videoPlayer.open(episodes.map(toPlayerItem), 0) },
-    { label: 'Sort by episode', isOn: sortBy === 'episode', run: selectSort('episode') },
-    { label: 'Sort by name', isOn: sortBy === 'name', run: selectSort('name') },
-    { label: 'Sort by date', isOn: sortBy === 'date', run: selectSort('date') },
-    { label: 'Mark all as watched', run: markAllWatched },
+    { label: t('Play from start'), run: () => videoPlayer.open(episodes.map(toPlayerItem), 0) },
+    { label: t('Sort by episode'), isOn: sortBy === 'episode', run: selectSort('episode') },
+    { label: t('Sort by name'), isOn: sortBy === 'name', run: selectSort('name') },
+    { label: t('Sort by date'), isOn: sortBy === 'date', run: selectSort('date') },
+    { label: t('Mark all as watched'), run: markAllWatched },
   ];
 
   /** Bölümleri seçili sıralamayla ekrana çizer. */

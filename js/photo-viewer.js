@@ -84,7 +84,7 @@ const photoViewer = (() => {
     // Alt şeritteki ad ve bilgi satırı: "3 of 12 · tarih"
     selectElement('#photo-name').textContent = stripExtension(file.name);
     selectElement('#photo-meta').textContent =
-      `${state.index + 1} of ${count} · ${formatDate(file.mtime)}`;
+      `${t('{number} of {total}', { number: state.index + 1, total: count })} · ${formatDate(file.mtime)}`;
 
     // Sıradaki resmi önceden yükle (new Image() ile görünmeden): bir sonraki geçiş beklemeden
     // başlasın. Tarayıcı resmi önbelleğe alır, katmana konunca hemen görünür.
@@ -110,7 +110,7 @@ const photoViewer = (() => {
     viewerElement.classList.remove('caption-hidden');
     showPicture(startIndex);
     updateNowPlayingBar();
-    if (asSlideshow) showToast('Slide show — Enter to pause, Backspace to stop', 2200);
+    if (asSlideshow) showToast(t('Slide show — Enter to pause, Backspace to stop'), 2200);
   }
 
   /**
@@ -156,7 +156,7 @@ const photoViewer = (() => {
       case 'playpause':
         // gösteriyi aç / kapat ve durumu kısa bir bildirimle söyle
         state.isSlideshow = !state.isSlideshow;
-        showToast(state.isSlideshow ? 'Slide show' : 'Paused', 800);
+        showToast(t(state.isSlideshow ? 'Slide show' : 'Paused'), 800);
         armSlideTimer();
         return true;
       case 'c':

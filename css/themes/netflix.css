@@ -464,6 +464,11 @@
     color: #fff;
     white-space: nowrap;
   }
+  /* Türkçe arayüzde aynı başlık: i18n.js <html lang="tr"> yazar, :lang(tr) onu yakalar
+     (CSS içindeki yazıya t() ulaşamaz, çevirisi bu yüzden burada durur) */
+  html:lang(tr) body[data-theme='netflix'] .start-menu::before {
+    content: 'Kim izliyor?';
+  }
   body[data-theme='netflix'] .start-menu .start-entry {
     width: 150px;
     height: auto;

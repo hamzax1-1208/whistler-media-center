@@ -94,9 +94,9 @@ function createBrowseScreen(initialSpec) {
   function visibleModes() {
     const modes = [...(screen.spec.modes || [])];
     if (screen.searchQuery) {
-      modes.unshift({ label: 'Clear search', run: clearSearch });
+      modes.unshift({ label: t('Clear search'), run: clearSearch });
     } else if (screen.spec.searchable && (screen.spec.items || []).length > 0) {
-      modes.push({ label: 'Search…', run: openSearch });
+      modes.push({ label: t('Search…'), run: openSearch });
     }
     return modes;
   }
@@ -136,8 +136,8 @@ function createBrowseScreen(initialSpec) {
     const matchCount = visibleItems().length;
     showToast(
       matchCount > 0
-        ? `${matchCount} found for "${result.query}"`
-        : `Nothing matches "${result.query}"`,
+        ? t('{count} found for "{query}"', { count: matchCount, query: result.query })
+        : t('Nothing matches "{query}"', { query: result.query }),
     );
   }
 
@@ -201,9 +201,9 @@ function createBrowseScreen(initialSpec) {
   function describeThumbnail(item) {
     switch (item.kind) {
       case 'video':
-        return `Frame from ${item.label}`;
+        return t('Frame from {name}', { name: item.label });
       case 'album':
-        return `Cover of ${item.label}`;
+        return t('Cover of {name}', { name: item.label });
       default:
         return item.label;
     }
@@ -222,7 +222,7 @@ function createBrowseScreen(initialSpec) {
     pictureUrls.forEach((url, index) => {
       // cloneNode(false): yalnızca öğenin kendisi kopyalanır (çocukları değil)
       const image = imageTemplate.cloneNode(false);
-      image.alt = `${item.label}, picture ${index + 1}`;
+      image.alt = t('{name}, picture {number}', { name: item.label, number: index + 1 });
       image.hidden = false;
       // Yüklenemeyen resim mozaikten çıkarılır, boş bir kare kalmaz
       image.addEventListener('error', () => image.remove());
@@ -382,8 +382,8 @@ function createBrowseScreen(initialSpec) {
     let note = screen.spec.empty;
     if (screen.searchQuery) {
       note = {
-        title: `Nothing matches "${screen.searchQuery}".`,
-        hint: 'Choose Clear search to see everything again.',
+        title: t('Nothing matches "{query}".', { query: screen.searchQuery }),
+        hint: t('Choose Clear search to see everything again.'),
       };
     }
     if (!note) return;
@@ -441,11 +441,17 @@ function createBrowseScreen(initialSpec) {
     let titleLines = screen.spec.title || ['', ''];
     if (focusedItem) titleLines = focusedItem.title || [focusedItem.label, focusedItem.sub || ''];
     else if (screen.searchQuery)
-      titleLines = [`Results for "${screen.searchQuery}"`, `${items.length} found`];
+      titleLines = [
+        t('Results for "{query}"', { query: screen.searchQuery }),
+        t('{count} found', { count: items.length }),
+      ];
     selectElement('.title-main', screen.element).textContent = titleLines[0] || '';
     selectElement('.title-sub', screen.element).textContent = titleLines[1] || '';
 
-    const position = items.length > 0 ? `${screen.itemIndex + 1} of ${items.length}` : '';
+    const position =
+      items.length > 0
+        ? t('{number} of {total}', { number: screen.itemIndex + 1, total: items.length })
+        : '';
     selectElement('.paging-count', screen.element).textContent = position;
     paintHero();
   }
@@ -460,7 +466,9 @@ function createBrowseScreen(initialSpec) {
     const spec = screen.spec;
     const element = cloneTemplate('browse-screen-template');
     screen.element = element;
-    selectElement('.watermark', element).textContent = spec.watermark || '';
+    // Filigran her zaman koddaki sabit bir sözcüktür (ör. 'music'), kullanıcı verisi değil;
+    // bu yüzden burada çevrilebilir
+    selectElement('.watermark', element).textContent = t(spec.watermark || '');
     selectElement('.section-label', element).textContent = spec.sectionLabel || '';
     renderModes();
 
@@ -506,7 +514,11 @@ function createBrowseScreen(initialSpec) {
 
     let statusText = spec.status || '';
     if (screen.searchQuery) {
-      statusText = `Search: "${screen.searchQuery}" · ${items.length} of ${(spec.items || []).length}`;
+      statusText = t('Search: "{query}" · {count} of {total}', {
+        query: screen.searchQuery,
+        count: items.length,
+        total: (spec.items || []).length,
+      });
     }
     selectElement('.status-line', element).textContent = statusText;
 

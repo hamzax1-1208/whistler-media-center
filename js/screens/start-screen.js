@@ -27,7 +27,7 @@ function createStartScreen() {
 
   /**
    * Tarihi ve saati yazar. Ekran görünürken setInterval ile saniyede bir çalışır.
-   * Tarih ve saat biçimi kullanıcının tarayıcı diline göre (toLocale...String) seçilir;
+   * Tarih ve saat biçimi arayüzün diline göre (currentLocale, i18n.js) seçilir;
    * 12 / 24 saat tercihi Ayarlar'daki "clock24" ayarından gelir.
    */
   function updateClock() {
@@ -36,14 +36,14 @@ function createStartScreen() {
     const now = new Date();
     const dateElement = selectElement('.clock-date', screen.element);
     const timeElement = selectElement('.clock-time', screen.element);
-    dateElement.textContent = now.toLocaleDateString(undefined, {
+    dateElement.textContent = now.toLocaleDateString(currentLocale(), {
       weekday: 'long',
       month: 'long',
       day: 'numeric',
     });
     // <time datetime="..."> niteliği makinece okunabilir tarihi taşır (YYYY-AA-GG)
     dateElement.dateTime = now.toISOString().slice(0, 10);
-    timeElement.textContent = now.toLocaleTimeString(undefined, {
+    timeElement.textContent = now.toLocaleTimeString(currentLocale(), {
       hour: 'numeric',
       minute: '2-digit',
       hour12: !getSetting('clock24'),
@@ -76,9 +76,11 @@ function createStartScreen() {
     // HTML olsa bile çalıştırılmaz, düz metin olarak görünür.
     selectElement('.user-name', element).textContent = getSetting('displayName');
     // Alt satırdaki durum yazısı: medyanın nereden okunduğunu söyler
-    const sourceNote = mediaSource.local ? 'reading your folders in the browser' : 'server mode';
-    selectElement('.status-line', element).textContent =
-      `Whistler Media Center · ${sourceNote} · T switches theme`;
+    const sourceNote = t(mediaSource.local ? 'reading your folders in the browser' : 'server mode');
+    selectElement('.status-line', element).textContent = t(
+      'Whistler Media Center · {source} · T switches theme',
+      { source: sourceNote },
+    );
 
     // Her giriş için <li> şablonunu kopyala, simgesini ve adını yaz, sırasını data-index
     // niteliğine koy (olay yönetiminde hangi girişe tıklandığı buradan anlaşılır) ve menüye ekle.
@@ -86,7 +88,7 @@ function createStartScreen() {
     entries.forEach((entry, index) => {
       const entryElement = cloneTemplate('start-entry-template');
       setIcon(selectElement('.start-entry-icon', entryElement), entry.icon);
-      selectElement('.start-entry-label', entryElement).textContent = entry.label;
+      selectElement('.start-entry-label', entryElement).textContent = t(entry.label);
       entryElement.dataset.index = String(index);
       menu.appendChild(entryElement);
     });

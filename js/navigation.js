@@ -103,6 +103,25 @@ function goHome() {
   refreshChrome();
 }
 
+/**
+ * Ekran yığınını baştan kurar: açık bütün ekranlar kapatılır, verilen fonksiyonlar sırayla
+ * çağrılıp yeni ekranlar yığına konur ve yalnızca en üstteki çizilir. Dil değiştiğinde
+ * kullanılır: ekranlar başlıklarını oluşturuldukları anda yazdığı için eski dildeki ekranlar
+ * yeniden kullanılamaz (settings-screen.js -> Language).
+ * @param {Array<function(): object>} screenFactories ekran oluşturan fonksiyonlar; ilki
+ *   yığının en altına (başlat ekranı), sonuncusu en üste
+ */
+function restartScreens(screenFactories) {
+  while (screenStack.length > 0) {
+    const closedScreen = screenStack.pop();
+    if (closedScreen.leave) closedScreen.leave();
+  }
+  for (const createScreen of screenFactories) screenStack.push(createScreen());
+  currentScreen = screenStack[screenStack.length - 1];
+  currentScreen.render();
+  refreshChrome();
+}
+
 /** Açık ekranı yeniden çizer; örneğin tema, ayar ya da kütüphane değiştikten sonra. */
 function rerenderCurrentScreen() {
   if (currentScreen) currentScreen.render();
@@ -128,13 +147,13 @@ function stepBack() {
 selectElement('#back-button').addEventListener('click', stepBack);
 // Simge durumuna küçültme: tarayıcıda görev çubuğu olmadığından yalnızca şakacı bir bildirim
 selectElement('#minimize-button').addEventListener('click', () => {
-  showToast('There is no taskbar to minimise to.', 1200);
+  showToast(t('There is no taskbar to minimise to.'), 1200);
 });
 // Ekranı kaplama: tarayıcının tam ekran kipini açar / kapatır (ui.js)
 selectElement('#maximize-button').addEventListener('click', toggleFullscreen);
 // Kapat: bir ekran geri gider; başlat ekranındaysa sekmeyi kapatamayacağımızı söyler
 selectElement('#close-button').addEventListener('click', () => {
-  if (!goBack()) showToast('This is the start screen. Close the tab if you must.', 1500);
+  if (!goBack()) showToast(t('This is the start screen. Close the tab if you must.'), 1500);
 });
 
 // ---------------------------------------------------------------- pencere boyutu

@@ -154,13 +154,18 @@ const videoPlayer = (() => {
   function subtitleLabel(track) {
     const language = trackLanguage(track);
     const trackName = (track.name || '').trim();
-    let label = language;
+    let label;
     // Dili zaten söyleyen bir ad ("Spanish (Latin America)") tek başına yeterlidir;
     // "Spanish – Spanish (Latin America)" gibi bir tekrar yazılmaz
-    const nameSaysLanguage = trackName.toLowerCase().includes(language.toLowerCase());
+    // (iki dilde de bakılır: Türkçe arayüzde "Türkçe" adlı parça "Türkçe – Türkçe" olmasın)
+    const lowerName = trackName.toLocaleLowerCase(currentLocale());
+    const nameSaysLanguage =
+      lowerName.includes(language.toLowerCase()) ||
+      lowerName.includes(t(language).toLocaleLowerCase(currentLocale()));
     if (trackName && (language === 'Unknown' || nameSaysLanguage)) label = trackName;
-    else if (trackName) label = `${language} – ${trackName}`;
-    return label + (track.forced ? ' (forced)' : '');
+    else if (trackName) label = `${t(language)} – ${trackName}`;
+    else label = t(language);
+    return label + (track.forced ? t(' (forced)') : '');
   }
 
   // ---- videonun yanındaki altyazı dosyaları ("Film.tr.srt"), yani "sidecar" dosyalar
@@ -208,7 +213,8 @@ const videoPlayer = (() => {
    * @returns {string} menü yazısı
    */
   function sidecarLabel(sidecar) {
-    return sidecarLanguage(sidecar) || sidecarTag(sidecar) || 'Subtitle file next to the video';
+    const language = sidecarLanguage(sidecar);
+    return (language && t(language)) || sidecarTag(sidecar) || t('Subtitle file next to the video');
   }
 
   /**
@@ -218,16 +224,18 @@ const videoPlayer = (() => {
    */
   function currentSubtitleName() {
     const choice = state.subtitleChoice;
-    if (choice === 'off') return 'Off';
-    if (choice === 'loaded') return state.loadedSubtitle ? state.loadedSubtitle.name : 'Off';
+    if (choice === 'off') return t('Off');
+    if (choice === 'loaded') return state.loadedSubtitle ? state.loadedSubtitle.name : t('Off');
     if (isSidecarChoice(choice)) {
       const sidecar = sidecars().find((candidate) => sidecarChoice(candidate) === choice);
-      if (!sidecar) return 'Off';
-      return sidecarLanguage(sidecar) ? `${sidecarLabel(sidecar)} (file)` : 'Subtitle file';
+      if (!sidecar) return t('Off');
+      return sidecarLanguage(sidecar)
+        ? t('{name} (file)', { name: sidecarLabel(sidecar) })
+        : t('Subtitle file');
     }
     const tracks = state.trackInfo ? state.trackInfo.subs : [];
     const track = tracks.find((candidate) => candidate.n === choice);
-    return track ? subtitleLabel(track) : 'Off';
+    return track ? subtitleLabel(track) : t('Off');
   }
 
   // ---------------------------------------------------------------- ekran üstü gösterge (OSD)
@@ -311,7 +319,7 @@ const videoPlayer = (() => {
 
     let indicator = '';
     if (state.scanSpeed) indicator = `${state.scanDirection > 0 ? '▶▶' : '◀◀'} ${state.scanSpeed}×`;
-    else if (video.paused) indicator = '‖ PAUSED';
+    else if (video.paused) indicator = `‖ ${t('PAUSED')}`;
     selectElement('#osd-scan').textContent = indicator;
   }
 
@@ -492,11 +500,11 @@ const videoPlayer = (() => {
     if (announce) rememberSubtitleChoice(choice);
     clearSubtitleTracks();
     if (choice === 'off') {
-      if (announce) showToast('Subtitles off', 900);
+      if (announce) showToast(t('Subtitles off'), 900);
       return;
     }
     if (announce && mediaSource.local && typeof choice === 'number')
-      showToast('Reading subtitles from the file…', 2500);
+      showToast(t('Reading subtitles from the file…'), 2500);
 
     let url = null;
     try {
@@ -512,12 +520,12 @@ const videoPlayer = (() => {
     }
     if (!url) {
       state.subtitleChoice = 'off';
-      if (announce) showToast('No usable subtitles in that track', 1400);
+      if (announce) showToast(t('No usable subtitles in that track'), 1400);
       return;
     }
     state.subtitleUrl = url;
     addSubtitleTrack(url, currentSubtitleName());
-    if (announce) showToast(`Subtitles: ${currentSubtitleName()}`, 1400);
+    if (announce) showToast(t('Subtitles: {name}', { name: currentSubtitleName() }), 1400);
   }
 
   /**
@@ -531,7 +539,7 @@ const videoPlayer = (() => {
     if (announce) rememberSubtitleChoice('loaded');
     clearSubtitleTracks(false);
     addSubtitleTrack(subtitle.url, subtitle.name);
-    if (announce) showToast(`Subtitles: ${subtitle.name}`, 1400);
+    if (announce) showToast(t('Subtitles: {name}', { name: subtitle.name }), 1400);
   }
 
   /**
@@ -563,7 +571,10 @@ const videoPlayer = (() => {
         applyLoadedSubtitle(state.loadedSubtitle, true);
       } catch (error) {
         reportProblem(`Reading ${chosenFile.name}`, error);
-        showToast(`"${chosenFile.name}" could not be read as a subtitle file`, 2500);
+        showToast(
+          t('"{name}" could not be read as a subtitle file', { name: chosenFile.name }),
+          2500,
+        );
       }
     });
     fileInput.click();
@@ -584,7 +595,7 @@ const videoPlayer = (() => {
     }
     const trackInfo = state.trackInfo;
     if (!trackInfo) {
-      showToast('Still reading the file…', 900);
+      showToast(t('Still reading the file…'), 900);
       return;
     }
     let choice = state.lastSubtitleChoice;
@@ -598,7 +609,7 @@ const videoPlayer = (() => {
       else if (trackInfo.sidecars.length > 0) choice = sidecarChoice(trackInfo.sidecars[0]);
       else choice = null;
     }
-    if (choice === null) showToast('No subtitles in this file', 1200);
+    if (choice === null) showToast(t('No subtitles in this file'), 1200);
     else applySubtitle(choice, true);
   }
 
@@ -631,7 +642,7 @@ const videoPlayer = (() => {
         0,
         video.duration || 0,
       );
-      showToast(direction > 0 ? 'Skip +90 s' : 'Skip −90 s', 800);
+      showToast(t(direction > 0 ? 'Skip +90 s' : 'Skip −90 s'), 800);
       showOsd();
       return;
     }
@@ -651,7 +662,10 @@ const videoPlayer = (() => {
     } else {
       // +0.01: kayan nokta yuvarlaması yüzünden bir önceki bölümde kalmamak için
       video.currentTime = chapterList[targetIndex].start + 0.01;
-      showToast(chapterList[targetIndex].name || `Chapter ${targetIndex + 1}`, 1200);
+      showToast(
+        chapterList[targetIndex].name || t('Chapter {number}', { number: targetIndex + 1 }),
+        1200,
+      );
     }
     showOsd();
   }
@@ -721,30 +735,32 @@ const videoPlayer = (() => {
     const trackInfo = state.trackInfo || { subs: [], audio: [], chapters: [] };
     const items = [
       {
-        label: video.paused ? 'Play' : 'Pause',
+        label: t(video.paused ? 'Play' : 'Pause'),
         run: () => {
           togglePlayback();
           closeMenu();
         },
       },
-      { label: 'Subtitles', value: currentSubtitleName(), run: openSubtitlesMenu },
+      { label: t('Subtitles'), value: currentSubtitleName(), run: openSubtitlesMenu },
     ];
     // Tarayıcılar video içindeki ses parçaları arasında geçiş yapamaz; satır yalnızca
     // hangi dillerin bulunduğunu gösterir ve seçilince nedenini açıklar
     if (trackInfo.audio.length > 1) {
       items.push({
-        label: 'Audio',
-        value: trackInfo.audio.map((track) => languageName(track.lang)).join(' / '),
+        label: t('Audio'),
+        value: trackInfo.audio.map((track) => t(languageName(track.lang))).join(' / '),
         run: () =>
           showToast(
-            "A browser can't switch audio tracks. It plays the file's default; remux with the track you want first.",
+            t(
+              "A browser can't switch audio tracks. It plays the file's default; remux with the track you want first.",
+            ),
             4000,
           ),
       });
     }
     if (trackInfo.chapters.length > 0) {
       items.push({
-        label: 'Chapters',
+        label: t('Chapters'),
         value: String(trackInfo.chapters.length),
         run: openChaptersMenu,
       });
@@ -752,7 +768,7 @@ const videoPlayer = (() => {
     items.push(
       {
         // Hız: SPEEDS listesinde döngüsel ilerler; sarma sürerken hız sarmaya aittir
-        label: 'Speed',
+        label: t('Speed'),
         value: `${state.speed}×`,
         run: () => {
           state.speed = SPEEDS[(SPEEDS.indexOf(state.speed) + 1) % SPEEDS.length];
@@ -762,8 +778,8 @@ const videoPlayer = (() => {
       },
       {
         // Görüntü: "fill-screen" sınıfı CSS'te object-fit: cover yapar (kenarlar kırpılır)
-        label: 'Picture',
-        value: state.zoom === 'fit' ? 'Fit to screen' : 'Fill screen',
+        label: t('Picture'),
+        value: t(state.zoom === 'fit' ? 'Fit to screen' : 'Fill screen'),
         run: () => {
           state.zoom = state.zoom === 'fit' ? 'fill' : 'fit';
           video.classList.toggle('fill-screen', state.zoom === 'fill');
@@ -772,8 +788,8 @@ const videoPlayer = (() => {
       },
       {
         // Altyazı boyutu bir ayardır: localStorage'a kaydedilir (Update) ve hemen uygulanır
-        label: 'Subtitle size',
-        value: getSetting('subtitleSize') === 'large' ? 'Large' : 'Normal',
+        label: t('Subtitle size'),
+        value: t(getSetting('subtitleSize') === 'large' ? 'Large' : 'Normal'),
         run: async () => {
           await saveSettings({
             subtitleSize: getSetting('subtitleSize') === 'large' ? 'normal' : 'large',
@@ -783,7 +799,7 @@ const videoPlayer = (() => {
         },
       },
       {
-        label: 'Full screen',
+        label: t('Full screen'),
         isOn: Boolean(document.fullscreenElement),
         run: () => {
           toggleFullscreen();
@@ -792,7 +808,7 @@ const videoPlayer = (() => {
         },
       },
       {
-        label: 'Restart from beginning',
+        label: t('Restart from beginning'),
         run: () => {
           video.currentTime = 0;
           closeMenu();
@@ -801,7 +817,7 @@ const videoPlayer = (() => {
     );
     if (state.index < state.queue.length - 1) {
       items.push({
-        label: 'Next episode',
+        label: t('Next episode'),
         run: () => {
           closeMenu();
           // Geçmeden önce bu videonun kaldığı yeri kaydet
@@ -812,7 +828,7 @@ const videoPlayer = (() => {
     }
     // İzlendi olarak işaretle: hasEnded = true olunca saveResume { t: 0, done: true } yazar
     items.push({
-      label: 'Mark as watched and stop',
+      label: t('Mark as watched and stop'),
       run: async () => {
         state.hasEnded = true;
         await saveResume();
@@ -820,7 +836,7 @@ const videoPlayer = (() => {
       },
     });
     items.push({
-      label: 'Key legend',
+      label: t('Key legend'),
       run: () => {
         closeMenu();
         keyLegend.hidden = false;
@@ -835,7 +851,7 @@ const videoPlayer = (() => {
    * @param {number} [focusedIndex] başlangıçta vurgulu satır
    */
   function openMainMenu(focusedIndex = 0) {
-    openMenu('main', 'Options', buildMainMenuItems(), focusedIndex);
+    openMenu('main', t('Options'), buildMainMenuItems(), focusedIndex);
   }
 
   /**
@@ -863,12 +879,12 @@ const videoPlayer = (() => {
       applySubtitle(choice, true);
       closeMenu();
     };
-    const items = [{ label: 'Off', isOn: state.subtitleChoice === 'off', run: choose('off') }];
+    const items = [{ label: t('Off'), isOn: state.subtitleChoice === 'off', run: choose('off') }];
     // Yandaki dosyalar: sağda biçimleri yazar ("SRT FILE", "ASS FILE")
     for (const sidecar of trackInfo.sidecars) {
       items.push({
         label: sidecarLabel(sidecar),
-        value: `${Parsers.extOf(sidecar.name).toUpperCase()} FILE`,
+        value: t('{type} FILE', { type: Parsers.extOf(sidecar.name).toUpperCase() }),
         isOn: state.subtitleChoice === sidecarChoice(sidecar),
         run: choose(sidecarChoice(sidecar)),
       });
@@ -885,7 +901,7 @@ const videoPlayer = (() => {
     if (state.loadedSubtitle) {
       items.push({
         label: state.loadedSubtitle.name,
-        value: 'FILE',
+        value: t('FILE'),
         isOn: state.subtitleChoice === 'loaded',
         run: () => {
           applyLoadedSubtitle(state.loadedSubtitle, true);
@@ -894,7 +910,7 @@ const videoPlayer = (() => {
       });
     }
     items.push({
-      label: 'Open a subtitle file…',
+      label: t('Open a subtitle file…'),
       value: 'SRT ASS VTT',
       run: () => {
         closeMenu();
@@ -905,7 +921,7 @@ const videoPlayer = (() => {
       trackInfo.subs.length === 0 && trackInfo.sidecars.length === 0 && !state.loadedSubtitle;
     // splice(1, 0, satır): "Off"un hemen altına, hiçbir şey silmeden bir satır ekler
     if (!state.trackInfo) {
-      items.splice(1, 0, { label: 'Still reading the file…', run: () => {} });
+      items.splice(1, 0, { label: t('Still reading the file…'), run: () => {} });
     } else if (trackInfo.pictureSubtitleCount > 0) {
       // Blu-ray ve DVD altyazıları metin değil resimdir; onları yalnızca gerçek bir
       // oynatıcı çizebilir, tarayıcının <track> öğesi çizemez
@@ -913,16 +929,16 @@ const videoPlayer = (() => {
       const note = `${pluralize(count, 'picture subtitle track')} (PGS / VobSub)`;
       const explain = () =>
         showToast(
-          "A browser can't show subtitles stored as pictures. Open a subtitle file instead.",
+          t("A browser can't show subtitles stored as pictures. Open a subtitle file instead."),
           4000,
         );
-      items.splice(1, 0, { label: note, value: "CAN'T SHOW", run: explain });
+      items.splice(1, 0, { label: note, value: t("CAN'T SHOW"), run: explain });
     } else if (hasNothingToShow) {
-      items.splice(1, 0, { label: 'No subtitle tracks in this file', run: () => {} });
+      items.splice(1, 0, { label: t('No subtitle tracks in this file'), run: () => {} });
     }
     openMenu(
       'subtitles',
-      'Subtitles',
+      t('Subtitles'),
       items,
       items.findIndex((item) => item.isOn),
     );
@@ -934,7 +950,7 @@ const videoPlayer = (() => {
    */
   function openChaptersMenu() {
     const items = chapters().map((chapter, index) => ({
-      label: chapter.name || `Chapter ${index + 1}`,
+      label: chapter.name || t('Chapter {number}', { number: index + 1 }),
       value: formatTime(chapter.start),
       isOn: currentChapterIndex() === index,
       run: () => {
@@ -943,7 +959,7 @@ const videoPlayer = (() => {
         showOsd();
       },
     }));
-    openMenu('chapters', 'Chapters', items, currentChapterIndex());
+    openMenu('chapters', t('Chapters'), items, currentChapterIndex());
   }
 
   // ---------------------------------------------------------------- oynatma
@@ -996,8 +1012,8 @@ const videoPlayer = (() => {
     if (resumePoint && !resumePoint.done && resumePoint.t > 30) {
       // Yanıt beklenir (await); bu sırada video yüklenmeye devam eder
       const answer = await showDialog({
-        title: 'Resume playback',
-        text: `${item.label}\nYou stopped at ${formatTime(resumePoint.t)}.`,
+        title: t('Resume playback'),
+        text: `${item.label}\n${t('You stopped at {time}.', { time: formatTime(resumePoint.t) })}`,
         buttons: ['Resume', 'Start over'],
       });
       if (answer === 0) startAt = resumePoint.t;
@@ -1108,8 +1124,11 @@ const videoPlayer = (() => {
     const REACTION_VIDEO = /\b(reaction|reacts?|unboxing|gone wrong|top ?\d+|prank|mukbang)\b/i;
     if (getSetting('roast') && REACTION_VIDEO.test(firstItem.file.name)) {
       const answer = await showDialog({
-        title: 'Whistler declines',
-        text: `"${firstItem.file.name}" looks like a reaction video, an unboxing, or a top-ten. Neptune won't play those on principle and Whistler inherited the principle.\nPlay it anyway?`,
+        title: t('Whistler declines'),
+        text: t(
+          '"{name}" looks like a reaction video, an unboxing, or a top-ten. Neptune won\'t play those on principle and Whistler inherited the principle.\nPlay it anyway?',
+          { name: firstItem.file.name },
+        ),
         buttons: ['Play it', 'Fair enough'],
         defaultIndex: 1,
       });
@@ -1158,8 +1177,8 @@ const videoPlayer = (() => {
     const codec =
       item && item.file.tags && item.file.tags.codec ? ` (${item.file.tags.codec})` : '';
     await showMessage(
-      "Can't play this file",
-      `${item ? item.label : ''}${codec}\nThe browser has no decoder for it. H.264 and AV1 play everywhere; HEVC needs the HEVC Video Extension on Windows; 10-bit or older codecs may not play.`,
+      t("Can't play this file"),
+      `${item ? item.label : ''}${codec}\n${t('The browser has no decoder for it. H.264 and AV1 play everywhere; HEVC needs the HEVC Video Extension on Windows; 10-bit or older codecs may not play.')}`,
     );
     if (state.index < state.queue.length - 1 && getSetting('autoplayNext'))
       loadItem(state.index + 1);
@@ -1351,7 +1370,7 @@ const videoPlayer = (() => {
         return true;
       case 'm':
         video.muted = !video.muted;
-        showToast(video.muted ? 'Muted' : 'Sound on', 800);
+        showToast(t(video.muted ? 'Muted' : 'Sound on'), 800);
         return true;
       case 's':
       case 'c':

@@ -44,6 +44,8 @@ const DEFAULT_SETTINGS = {
   subtitleSize: 'normal',
   sounds: true,
   volume: 100,
+  // Arayüz dili: kullanıcı seçmediyse tarayıcının dili (i18n.js -> browserLanguage)
+  language: browserLanguage(),
 };
 
 /**
@@ -91,7 +93,7 @@ async function persistState(change, failureMessage) {
 function saveSettings(changes) {
   // Object.assign: changes içindeki her alanı settings nesnesine kopyalar (üzerine yazar)
   Object.assign(appState.settings, changes);
-  return persistState({ settings: changes }, 'Your settings could not be saved');
+  return persistState({ settings: changes }, t('Your settings could not be saved'));
 }
 
 /**
@@ -100,7 +102,7 @@ function saveSettings(changes) {
  * @returns {Promise<boolean>} kaydedildiyse true
  */
 function saveRoots() {
-  return persistState({ roots: appState.roots }, 'Your library folders could not be saved');
+  return persistState({ roots: appState.roots }, t('Your library folders could not be saved'));
 }
 
 /**
@@ -114,7 +116,7 @@ function saveRoots() {
  */
 function saveResumePoint(path, record) {
   appState.resume[path] = record;
-  return persistState({ resume: { [path]: record } }, 'The resume point could not be saved');
+  return persistState({ resume: { [path]: record } }, t('The resume point could not be saved'));
 }
 
 /**
@@ -126,7 +128,7 @@ function saveResumePoint(path, record) {
  */
 function clearResumePoint(path) {
   delete appState.resume[path];
-  return persistState({ clearResume: path }, 'The resume point could not be cleared');
+  return persistState({ clearResume: path }, t('The resume point could not be cleared'));
 }
 
 // ---------------------------------------------------------------- temalar ve düzen
@@ -220,5 +222,5 @@ async function cycleTheme() {
   await saveSettings({ theme: themeIds[nextIndex] });
   applyTheme();
   rerenderCurrentScreen();
-  showToast(`Theme: ${currentTheme().name}`, 1200);
+  showToast(t('Theme: {name}', { name: currentTheme().name }), 1200);
 }

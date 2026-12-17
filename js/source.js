@@ -415,7 +415,7 @@ const Source = (() => {
       if (files.length === 0) return null;
       const partsOf = (file) => (file.webkitRelativePath || file.name).split('/');
       const firstParts = partsOf(files[0]);
-      const rootName = firstParts.length > 1 ? firstParts[0] : 'Dropped files';
+      const rootName = firstParts.length > 1 ? firstParts[0] : t('Dropped files');
       const entries = files.map((file) => {
         const parts = partsOf(file);
         return { relativePath: (parts.length > 1 ? parts.slice(1) : parts).join('/'), file };
@@ -489,7 +489,9 @@ const Source = (() => {
     source.pickFolder = async () => {
       if (!source.isSupported()) {
         throw new Error(
-          'This browser has no folder access at all. Use Chrome, Edge, Firefox or Safari, or run the optional server.js.',
+          t(
+            'This browser has no folder access at all. Use Chrome, Edge, Firefox or Safari, or run the optional server.js.',
+          ),
         );
       }
       let handle = null;
@@ -573,7 +575,7 @@ const Source = (() => {
         const tree = treeFromFileList(dataTransfer.files);
         if (tree) openedFolders.push(await registerFolder(tree));
       } else if (looseFiles.length > 0) {
-        openedFolders.push(await registerFolder(buildVirtualTree('Dropped files', looseFiles)));
+        openedFolders.push(await registerFolder(buildVirtualTree(t('Dropped files'), looseFiles)));
       }
       return openedFolders;
     };
@@ -679,7 +681,7 @@ const Source = (() => {
       if (directoryCache.has(path)) return directoryCache.get(path);
       const parts = splitPath(path);
       const folder = folders.get(parts[0]);
-      if (!folder || !folder.handle) throw new Error('Folder is no longer available');
+      if (!folder || !folder.handle) throw new Error(t('Folder is no longer available'));
       let directory = folder.handle;
       for (const part of parts.slice(1)) directory = await directory.getDirectoryHandle(part);
       directoryCache.set(path, directory);
@@ -1056,24 +1058,34 @@ const Source = (() => {
         missing: !folder.handle,
         title: [
           folder.name,
-          folder.handle ? 'Folder you opened' : 'Needs to be picked again this session',
+          t(folder.handle ? 'Folder you opened' : 'Needs to be picked again this session'),
         ],
       }));
-      const memoryNote = source.canRememberFolders
-        ? 'The browser remembers it.'
-        : 'This browser forgets it when the tab closes, so you pick again next time.';
+      const memoryNote = t(
+        source.canRememberFolders
+          ? 'The browser remembers it.'
+          : 'This browser forgets it when the tab closes, so you pick again next time.',
+      );
       items.push({
-        label: 'Open a folder…',
+        label: t('Open a folder…'),
         kind: 'up',
         action: 'pick',
-        title: ['Open a folder', `Pick any folder on this PC. ${memoryNote}`],
+        title: [t('Open a folder'), t('Pick any folder on this PC. {note}', { note: memoryNote })],
       });
       const count = folders.size;
       const countNote =
         count > 0
-          ? `${count} folder${count === 1 ? '' : 's'} opened in this browser`
-          : 'Nothing opened yet';
-      return { items, status: `${countNote} · you can also drop a folder onto this page` };
+          ? t(
+              count === 1
+                ? '{count} folder opened in this browser'
+                : '{count} folders opened in this browser',
+              { count },
+            )
+          : t('Nothing opened yet');
+      return {
+        items,
+        status: t('{note} · you can also drop a folder onto this page', { note: countNote }),
+      };
     };
 
     /** Kiyora'nın klasörlerini yalnızca sunucu okuyabilir; yerel kaynakta her zaman null. */
@@ -1218,10 +1230,13 @@ const Source = (() => {
     source.listComputer = async () => {
       const [drives, home] = await Promise.all([getJson('drives'), getJson('home')]);
       const items = drives.map((drive) => {
-        const label = `Local Disk (${drive.name})`;
+        const label = t('Local Disk ({drive})', { drive: drive.name });
         const usedPercent = drive.total ? Math.round((1 - drive.free / drive.total) * 100) : null;
         const spaceNote = drive.total
-          ? `${formatBytes(drive.free)} free of ${formatBytes(drive.total)}`
+          ? t('{free} free of {total}', {
+              free: formatBytes(drive.free),
+              total: formatBytes(drive.total),
+            })
           : '';
         return {
           label,
@@ -1247,7 +1262,7 @@ const Source = (() => {
           title: ['OneDrive', home.onedrive],
         });
       }
-      return { items, status: `${home.user} on ${home.host}` };
+      return { items, status: t('{user} on {host}', { user: home.user, host: home.host }) };
     };
 
     /**

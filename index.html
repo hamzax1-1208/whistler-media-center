@@ -54,7 +54,7 @@
           width="16"
           height="16"
         />
-        <span class="site-title">Whistler Media Center</span>
+        <span class="site-title" lang="en">Whistler Media Center</span>
         <button type="button" id="minimize-button" class="window-button" aria-label="Minimize">
           _
         </button>
@@ -177,7 +177,7 @@
       <!-- Whistler temasının masaüstü damgası (beta sürümlerinin sağ alt köşesindeki yazı);
            diğer temalarda CSS ile gizli -->
       <p id="beta-mark">
-        <strong>Whistler Media Center</strong><span>Evaluation copy. Build 2462</span>
+        <strong lang="en">Whistler Media Center</strong><span>Evaluation copy. Build 2462</span>
       </p>
     </footer>
 
@@ -516,7 +516,7 @@
     <!-- Başlangıç ekranı: saat, beş girdili başlangıç menüsü, durum satırı (Whistler temasında
          ayrıca kullanıcı şeridi ve alt bilgi) -->
     <template id="start-screen-template">
-      <section class="screen start-screen" aria-label="Start">
+      <section class="screen start-screen" aria-label="Start screen">
         <header class="screen-header">
           <p class="watermark" aria-hidden="true">start</p>
           <p class="clock">
@@ -681,7 +681,7 @@
     <!-- Ayarlar › About Whistler (uygulama hakkında bilgi ve tuş tablosu) -->
     <template id="about-template">
       <article class="about">
-        <h2>Whistler Media Center</h2>
+        <h2 lang="en">Whistler Media Center</h2>
         <p>
           The web member of a small family: <strong>Neptune Media Center</strong> on the PSP,
           <strong>Kiyora</strong> on Windows, and this one in a browser tab. Neptune and Odyssey
@@ -745,8 +745,10 @@
          fonksiyonlarını kullanabilir (ör. her şey utils.js'i kullanır, main.js en son gelir
          ve uygulamayı başlatır). Modül (type="module") yerine klasik betikler kullanılır;
          böylece sayfa index.html doğrudan diskten açıldığında da (file://) çalışır. Tarayıcılar
-         file:// adresinden ES modüllerini güvenlik nedeniyle (CORS) yüklemez. -->
+         file:// adresinden ES modüllerini güvenlik nedeniyle (CORS) yüklemez. i18n.js (dil)
+         utils.js'ten hemen sonra gelir: state.js ilk ziyaretin dilini onunla seçer. -->
     <script src="js/utils.js"></script>
+    <script src="js/i18n.js"></script>
     <script src="js/parsers.js"></script>
     <script src="js/source.js"></script>
     <script src="js/state.js"></script>

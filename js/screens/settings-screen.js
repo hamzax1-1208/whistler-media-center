@@ -14,10 +14,12 @@
 
 /**
  * Ayarlar ekranını oluşturur.
+ * @param {string} [initialPage] ilk gösterilecek sayfa; dil değişince ekran yeniden
+ *   kurulurken kullanıcı bulunduğu sayfada (Look) kalsın diye verilir
  * @returns {object} Ayarlar ekranı (browse-screen.js'in ekran nesnesi)
  */
-function createSettingsScreen() {
-  let page = 'general'; // gösterilen sayfa: 'general', 'look', 'library' ya da 'about'
+function createSettingsScreen(initialPage = 'general') {
+  let page = initialPage; // gösterilen sayfa: 'general', 'look', 'library' ya da 'about'
   // Kiyora masaüstü uygulamasının kütüphane klasörleri (sunucu bulursa); bulunamazsa null
   let kiyoraFolders = null;
   let serverIsRunning = false; // yerel kipteyken arkada server.js de çalışıyor mu
@@ -25,14 +27,14 @@ function createSettingsScreen() {
   // Ortak gezinme ekranı: soldaki seçenekler sayfaları değiştirir, sağda satırlar
   const screen = createBrowseScreen({
     watermark: 'settings',
-    sectionLabel: 'SETTINGS',
-    title: ['Settings', ''],
+    sectionLabel: t('SETTINGS'),
+    title: [t('Settings'), ''],
     view: 'rows',
     modes: [],
   });
 
   // Mantıksal değeri satırda gösterilecek "On" / "Off" yazısına çevirir
-  const onOff = (enabled) => (enabled ? 'On' : 'Off');
+  const onOff = (enabled) => t(enabled ? 'On' : 'Off');
 
   /**
    * Sabit bir değer listesinde döngüsel ilerleyen bir satırın eylemini üretir. Dönen
@@ -80,7 +82,7 @@ function createSettingsScreen() {
     await saveSettings(profile);
     // save: false -> ses düzeyi zaten profille birlikte kaydedildi, ikinci kez yazılmaz
     setVolume(profile.volume, { announce: false, save: false });
-    showToast(`Saved. Hello, ${profile.displayName}.`);
+    showToast(t('Saved. Hello, {name}.', { name: profile.displayName }));
     showPage();
   }
 
@@ -92,13 +94,15 @@ function createSettingsScreen() {
    * kaydı silip localStorage'ı günceller. Kaç kayıt silindiği bildirimle söylenir.
    */
   async function forgetResumePoints() {
-    const question = 'Forget where every video was stopped, and which ones were watched?';
-    if (!(await confirmAction('FORGET RESUME POINTS', question))) return;
+    const question = t('Forget where every video was stopped, and which ones were watched?');
+    if (!(await confirmAction(t('FORGET RESUME POINTS'), question))) return;
     // Object.keys: nesnenin anahtarlarını (burada video yollarını) dizi olarak verir
     const count = Object.keys(appState.resume).length;
     for (const path of Object.keys(appState.resume)) await clearResumePoint(path);
     showToast(
-      count > 0 ? `Forgot ${pluralize(count, 'resume point')}` : 'There were no resume points',
+      count > 0
+        ? t('Forgot {points}', { points: pluralize(count, 'resume point') })
+        : t('There were no resume points'),
     );
     showPage();
   }
@@ -116,76 +120,84 @@ function createSettingsScreen() {
       SUBTITLE_LANGUAGES[0];
     // Sesler açık ama hiçbir ses dosyası bulunamadıysa bunu açıkça yaz
     let soundsValue = onOff(getSetting('sounds'));
-    if (getSetting('sounds') && !uiSounds.isAvailable()) soundsValue = 'On (no files)';
+    if (getSetting('sounds') && !uiSounds.isAvailable()) soundsValue = t('On (no files)');
 
     return [
       settingRow(
-        'Clock',
-        getSetting('clock24') ? '24-hour' : '12-hour',
-        ['Clock', 'How the start screen shows the time'],
+        t('Clock'),
+        t(getSetting('clock24') ? '24-hour' : '12-hour'),
+        [t('Clock'), t('How the start screen shows the time')],
         cycleSetting('clock24', [false, true]),
       ),
       settingRow(
-        'Slide show interval',
-        `${getSetting('slideshowSeconds')} seconds`,
-        ['Slide show', 'Seconds each picture stays up'],
+        t('Slide show interval'),
+        t('{count} seconds', { count: getSetting('slideshowSeconds') }),
+        [t('Slide show'), t('Seconds each picture stays up')],
         cycleSetting('slideshowSeconds', [3, 5, 8, 12, 20]),
       ),
       settingRow(
-        'Pan and zoom pictures',
+        t('Pan and zoom pictures'),
         onOff(getSetting('kenBurns')),
-        ['Pan and zoom', 'Ken Burns drift during slide shows'],
+        [t('Pan and zoom'), t('Ken Burns drift during slide shows')],
         cycleSetting('kenBurns', [true, false]),
       ),
       settingRow(
-        'Music visualizer',
+        t('Music visualizer'),
         onOff(getSetting('visualizer')),
-        ['Visualizer', 'Spectrum bars on the now-playing screen'],
+        [t('Visualizer'), t('Spectrum bars on the now-playing screen')],
         cycleSetting('visualizer', [true, false]),
       ),
       settingRow(
-        'Play next episode automatically',
+        t('Play next episode automatically'),
         onOff(getSetting('autoplayNext')),
-        ['Autoplay', 'Continue to the next video when one ends'],
+        [t('Autoplay'), t('Continue to the next video when one ends')],
         cycleSetting('autoplayNext', [true, false]),
       ),
       settingRow(
-        'Subtitles',
-        getSetting('subtitles') === 'off' ? 'Off' : 'Automatic',
-        ['Subtitles', 'Pick a track automatically when a video starts, or start with them off'],
+        t('Subtitles'),
+        t(getSetting('subtitles') === 'off' ? 'Off' : 'Automatic'),
+        [
+          t('Subtitles'),
+          t('Pick a track automatically when a video starts, or start with them off'),
+        ],
         cycleSetting('subtitles', ['auto', 'off']),
       ),
       settingRow(
-        'Preferred subtitle language',
-        preferredLanguage.name,
-        ['Subtitle language', 'Embedded track to prefer; the player menu can override per video'],
+        t('Preferred subtitle language'),
+        t(preferredLanguage.name),
+        [
+          t('Subtitle language'),
+          t('Embedded track to prefer; the player menu can override per video'),
+        ],
         cycleSetting('subtitleLang', languageCodes),
       ),
       settingRow(
-        'Subtitle size',
-        getSetting('subtitleSize') === 'large' ? 'Large' : 'Normal',
-        ['Subtitle size', 'Cue text size in the video player'],
+        t('Subtitle size'),
+        t(getSetting('subtitleSize') === 'large' ? 'Large' : 'Normal'),
+        [t('Subtitle size'), t('Cue text size in the video player')],
         cycleSetting('subtitleSize', ['normal', 'large']),
       ),
       settingRow(
-        'The roast',
+        t('The roast'),
         onOff(getSetting('roast')),
-        ['The roast', 'Declines reaction videos on principle, like Neptune does'],
+        [t('The roast'), t('Declines reaction videos on principle, like Neptune does')],
         cycleSetting('roast', [true, false]),
       ),
       settingRow(
-        'Sounds',
+        t('Sounds'),
         soundsValue,
         [
-          'Sounds',
-          'Navigation tick, select note, error buzz and startup sting (assets/sounds/, replaceable)',
+          t('Sounds'),
+          t(
+            'Navigation tick, select note, error buzz and startup sting (assets/sounds/, replaceable)',
+          ),
         ],
         cycleSetting('sounds', [true, false]),
       ),
       settingRow(
-        'Forget resume points',
+        t('Forget resume points'),
         String(Object.keys(appState.resume).length),
-        ['Resume points', 'Where each video was stopped'],
+        [t('Resume points'), t('Where each video was stopped')],
         forgetResumePoints,
       ),
     ];
@@ -200,25 +212,46 @@ function createSettingsScreen() {
    */
   function buildLookRows() {
     // THEMES nesnesindeki her tema için bir satır; seçilince tema kaydedilir ve hemen
-    // uygulanır (body'nin data-theme niteliği değişir, CSS yeni temaya geçer)
+    // uygulanır (body'nin data-theme niteliği değişir, CSS yeni temaya geçer). Tema adları
+    // özel ad olduğu için çevrilmez, yalnızca açıklamaları çevrilir.
     const rows = Object.entries(THEMES).map(([themeId, theme]) =>
       settingRow(
         theme.name,
         currentThemeId() === themeId ? '●' : '',
-        [theme.name, theme.description],
+        [theme.name, t(theme.description)],
         async () => {
           await saveSettings({ theme: themeId });
           applyTheme();
           showPage();
-          showToast(`Theme: ${theme.name}`, 1200);
+          showToast(t('Theme: {name}', { name: theme.name }), 1200);
         },
+      ),
+    );
+    // Arayüz dili: İngilizce ve Türkçe arasında geçiş yapar. Seçim localStorage'a kaydedilir
+    // (settings.language). Ekranlar oluşturulurken metinleri o anki dilde yazdığı için dil
+    // değişince ekran yığını yeniden kurulur: başlat ekranı ve üstünde bu ekranın Look sayfası.
+    // Sayfa yeniden yüklenmez; böylece tarayıcının klasör izinleri ve çalan müzik korunur.
+    rows.push(
+      settingRow(
+        t('Language'),
+        LANGUAGES[currentLanguage].name,
+        [t('Language'), t('English or Türkçe; menus, messages and forms switch at once')],
+        async () => {
+          const languageCodes = Object.keys(LANGUAGES);
+          const nextIndex = (languageCodes.indexOf(currentLanguage) + 1) % languageCodes.length;
+          await saveSettings({ language: languageCodes[nextIndex] });
+          applyLanguage();
+          restartScreens([createStartScreen, () => createSettingsScreen('look')]);
+          showToast(t('Language: {name}', { name: LANGUAGES[currentLanguage].name }), 1200);
+        },
+        'gear',
       ),
     );
     rows.push(
       settingRow(
-        'Full screen',
+        t('Full screen'),
         onOff(Boolean(document.fullscreenElement)),
-        ['Full screen', 'F toggles this anywhere'],
+        [t('Full screen'), t('F toggles this anywhere')],
         () => {
           toggleFullscreen();
           // Tarayıcının tam ekrana geçmesi biraz sürer; değer ondan sonra yeniden okunur
@@ -233,9 +266,12 @@ function createSettingsScreen() {
     if (mediaSource.local && serverIsRunning) {
       rows.push(
         settingRow(
-          'Source',
-          'Browser folders',
-          ['Source', 'A server.js is running here too; switch to read the whole PC through it'],
+          t('Source'),
+          t('Browser folders'),
+          [
+            t('Source'),
+            t('A server.js is running here too; switch to read the whole PC through it'),
+          ],
           () => {
             // Anahtarı silmek (Delete) = varsayılana, yani sunucu kipine dön
             localStorage.removeItem('whistler.mode');
@@ -248,9 +284,9 @@ function createSettingsScreen() {
     if (!mediaSource.local) {
       rows.push(
         settingRow(
-          'Source',
-          'This PC (server)',
-          ['Source', 'Switch to folders you open in the browser; nothing installed'],
+          t('Source'),
+          t('This PC (server)'),
+          [t('Source'), t('Switch to folders you open in the browser; nothing installed')],
           () => {
             // Anahtarı yazmak = bundan sonra her açılışta tarayıcı içi (yerel) kip
             localStorage.setItem('whistler.mode', 'local');
@@ -273,14 +309,16 @@ function createSettingsScreen() {
    * @param {string} root kaldırılacak klasörün yolu
    */
   async function removeLibraryFolder(library, root) {
-    const question = `Stop showing "${mediaSource.displayPath(root)}" in My ${library.name}? Nothing on disk is touched.`;
-    if (!(await confirmAction('REMOVE FOLDER', question))) return;
+    const question = t(`Stop showing "{path}" in My ${library.name}? Nothing on disk is touched.`, {
+      path: mediaSource.displayPath(root),
+    });
+    if (!(await confirmAction(t('REMOVE FOLDER'), question))) return;
     appState.roots[library.kind] = appState.roots[library.kind].filter(
       (candidate) => candidate !== root,
     );
     await saveRoots();
     scanCache.clear();
-    showToast(`Removed "${folderDisplayName(root)}" from My ${library.name}`);
+    showToast(t(`Removed "{name}" from My ${library.name}`, { name: folderDisplayName(root) }));
     showPage();
   }
 
@@ -307,7 +345,10 @@ function createSettingsScreen() {
       0,
     );
     if (
-      !(await confirmAction('IMPORT FROM KIYORA', `Add Kiyora's ${folderCount} library folders?`))
+      !(await confirmAction(
+        t('IMPORT FROM KIYORA'),
+        t("Add Kiyora's {count} library folders?", { count: folderCount }),
+      ))
     )
       return;
     for (const { kind } of LIBRARIES) {
@@ -315,7 +356,7 @@ function createSettingsScreen() {
     }
     await saveRoots();
     scanCache.clear();
-    showToast('Imported');
+    showToast(t('Imported'));
     showPage();
   }
 
@@ -331,29 +372,31 @@ function createSettingsScreen() {
         const displayPath = mediaSource.displayPath(root);
         rows.push({
           label: displayPath,
-          sub: library.name.toUpperCase(),
+          sub: upper(t(library.name)),
           kind: library.mediaKind,
-          title: [folderDisplayName(root), `${library.name.toUpperCase()} · ${displayPath}`],
+          title: [folderDisplayName(root), `${upper(t(library.name))} · ${displayPath}`],
           run: () => removeLibraryFolder(library, root),
         });
       }
     }
     rows.push({
-      label: mediaSource.local ? 'Open a folder…' : 'Add a folder…',
+      label: t(mediaSource.local ? 'Open a folder…' : 'Add a folder…'),
       kind: 'plus',
       title: [
-        'Add a folder',
-        mediaSource.local
-          ? 'Pick a folder; it goes into the libraries it has videos, music or pictures for'
-          : 'Opens My Computer; pick a folder and choose "Use as … folder"',
+        t('Add a folder'),
+        t(
+          mediaSource.local
+            ? 'Pick a folder; it goes into the libraries it has videos, music or pictures for'
+            : 'Opens My Computer; pick a folder and choose "Use as … folder"',
+        ),
       ],
       run: addLibraryFolder,
     });
     if (kiyoraFolders) {
       rows.push({
-        label: 'Import folders from Kiyora',
+        label: t('Import folders from Kiyora'),
         kind: 'up',
-        title: ['Kiyora', 'Use the same library folders as the PC app'],
+        title: ['Kiyora', t('Use the same library folders as the PC app')],
         run: importKiyoraFolders,
       });
     }
@@ -379,8 +422,10 @@ function createSettingsScreen() {
       sourceNote =
         'It reads your folders through the browser. Nothing is installed. This browser cannot remember folder access between sessions, so you pick the folder again (or drop it onto the page) each time; your library and resume points are kept.';
     }
-    selectElement('.about-source', aboutPage).textContent =
-      `${sourceNote} Plain HTML, CSS and JavaScript.`;
+    selectElement('.about-source', aboutPage).textContent = t(
+      '{note} Plain HTML, CSS and JavaScript.',
+      { note: t(sourceNote) },
+    );
     return aboutPage;
   }
 
@@ -393,11 +438,11 @@ function createSettingsScreen() {
   };
   // Soldaki seçenekler: dört sayfa (seçili olan işaretli) ve profil formu
   const buildModes = () => [
-    { label: 'General', isOn: page === 'general', run: selectPage('general') },
-    { label: 'Look', isOn: page === 'look', run: selectPage('look') },
-    { label: 'Library folders', isOn: page === 'library', run: selectPage('library') },
-    { label: 'About Whistler', isOn: page === 'about', run: selectPage('about') },
-    { label: 'Edit profile…', run: editProfile },
+    { label: t('General'), isOn: page === 'general', run: selectPage('general') },
+    { label: t('Look'), isOn: page === 'look', run: selectPage('look') },
+    { label: t('Library folders'), isOn: page === 'library', run: selectPage('library') },
+    { label: t('About Whistler'), isOn: page === 'about', run: selectPage('about') },
+    { label: t('Edit profile…'), run: editProfile },
   ];
 
   /**
@@ -426,7 +471,7 @@ function createSettingsScreen() {
       modes: buildModes(),
       items,
       extra,
-      empty: page === 'about' ? null : 'Nothing here.',
+      empty: page === 'about' ? null : t('Nothing here.'),
     });
   }
 

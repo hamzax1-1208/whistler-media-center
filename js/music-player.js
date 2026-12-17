@@ -170,7 +170,7 @@ const musicPlayer = (() => {
   audio.addEventListener('error', () => {
     // Durdur'dan sonra src boşaltıldığında da "error" olayı gelir; yalnızca gerçekten bir
     // parça çalarken oluşan hata (ör. bozuk ya da desteklenmeyen dosya) bildirilir
-    if (currentTrack()) showToast("Can't play this file");
+    if (currentTrack()) showToast(t("Can't play this file"));
   });
 
   // Dışarıya açılan arayüz
@@ -357,7 +357,7 @@ function updateNowPlayingBar() {
   cover.hidden = !track.coverUrl;
   if (track.coverUrl) {
     cover.src = track.coverUrl;
-    cover.alt = `Cover of ${track.album}`;
+    cover.alt = t('Cover of {name}', { name: track.album });
   }
   selectElement('#inset-title').textContent = track.title;
   selectElement('#inset-artist').textContent = track.artist;
@@ -372,12 +372,12 @@ selectElement('#transport-play').addEventListener('click', () => musicPlayer.tog
 selectElement('#transport-stop').addEventListener('click', () => musicPlayer.stop());
 // Kayıt düğmesi örnek alınan arayüzden kalmadır; TV alıcısı olmadığı için şaka bir ileti
 selectElement('#transport-record').addEventListener('click', () =>
-  showToast('No tuner. This is a web page.'),
+  showToast(t('No tuner. This is a web page.')),
 );
 // Sessize al: yalnızca müzik öğesini etkiler, kayıtlı ses düzeyi değişmez
 selectElement('#transport-mute').addEventListener('click', () => {
   musicPlayer.audio.muted = !musicPlayer.audio.muted;
-  showToast(musicPlayer.audio.muted ? 'Muted' : 'Sound on', 800);
+  showToast(t(musicPlayer.audio.muted ? 'Muted' : 'Sound on'), 800);
 });
 selectElement('#transport-volume-down').addEventListener('click', () => changeVolume(-10));
 selectElement('#transport-volume-up').addEventListener('click', () => changeVolume(10));

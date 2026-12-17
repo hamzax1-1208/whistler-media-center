@@ -137,20 +137,21 @@ function createSongRow(track, playlist) {
 function createMusicScreen() {
   // Müzik kütüphanesinin kökleri (localStorage'dan yüklenen durumdan)
   const roots = appState.roots.music || [];
-  const NOTHING_FOUND =
-    'Unable to view your music. Either the folders contain no audio files, or they could not be read.';
+  const NOTHING_FOUND = t(
+    'Unable to view your music. Either the folders contain no audio files, or they could not be read.',
+  );
   let tracks = []; // bütün parçalar
   let albums = []; // parçalardan kurulan albümler
   let view = 'albums'; // görünüm: 'albums', 'artists', 'songs' ya da 'genres'
 
   const screen = createBrowseScreen({
     watermark: 'music',
-    sectionLabel: 'MY MUSIC',
-    title: ['My Music', ''],
+    sectionLabel: t('MY MUSIC'),
+    title: [t('My Music'), ''],
     view: 'tiles',
     modes: [],
     searchable: true,
-    loading: 'Looking through your music folders',
+    loading: t('Looking through your music folders'),
   });
 
   // Görünüm seçeneği için fonksiyon üreten fonksiyon (closure)
@@ -162,11 +163,11 @@ function createMusicScreen() {
   const buildModes = () =>
     withAddFolderMode(
       [
-        { label: 'Albums', isOn: view === 'albums', run: selectView('albums') },
-        { label: 'Artists', isOn: view === 'artists', run: selectView('artists') },
-        { label: 'Songs', isOn: view === 'songs', run: selectView('songs') },
-        { label: 'Genres', isOn: view === 'genres', run: selectView('genres') },
-        { label: 'Shuffle all', run: () => playTracks(tracks, 0, true) },
+        { label: t('Albums'), isOn: view === 'albums', run: selectView('albums') },
+        { label: t('Artists'), isOn: view === 'artists', run: selectView('artists') },
+        { label: t('Songs'), isOn: view === 'songs', run: selectView('songs') },
+        { label: t('Genres'), isOn: view === 'genres', run: selectView('genres') },
+        { label: t('Shuffle all'), run: () => playTracks(tracks, 0, true) },
       ],
       addFolder,
       roots.length === 0,
@@ -247,7 +248,10 @@ function createMusicScreen() {
       // "Reading tags — 25 of 300" gibi gösterilir. Ekran değiştiyse yazılmaz.
       const loadingNote = screen.element && selectElement('.loading-note', screen.element);
       if (currentScreen === screen && loadingNote) {
-        loadingNote.textContent = `Reading tags — ${doneCount} of ${totalCount}`;
+        loadingNote.textContent = t('Reading tags — {done} of {total}', {
+          done: doneCount,
+          total: totalCount,
+        });
       }
     });
     tracks = files.map(trackFromFile);
@@ -273,7 +277,7 @@ function createMusicScreen() {
     reportProblem('Loading My Music', error);
     screen.updateSpec({
       loading: null,
-      empty: { title: 'Your music could not be read.', hint: error.message },
+      empty: { title: t('Your music could not be read.'), hint: error.message },
     });
   }
 
@@ -284,7 +288,7 @@ function createMusicScreen() {
       return;
     }
     if (!(await pickFolderIntoLibraries('music'))) return;
-    screen.updateSpec({ loading: 'Looking through your music folders', items: [] });
+    screen.updateSpec({ loading: t('Looking through your music folders'), items: [] });
     await loadLibrary().catch(showLoadProblem);
   }
 
@@ -306,17 +310,17 @@ function createAlbumScreen(album) {
     view: 'rows',
     numbered: true,
     modes: [
-      { label: 'Play album', run: () => playTracks(album.tracks) },
-      { label: 'Shuffle album', run: () => playTracks(album.tracks, 0, true) },
+      { label: t('Play album'), run: () => playTracks(album.tracks) },
+      { label: t('Shuffle album'), run: () => playTracks(album.tracks, 0, true) },
       {
         // Kuyruğa ekle: hiçbir şey çalmıyorsa doğrudan çalmaya başla
-        label: 'Add to queue',
+        label: t('Add to queue'),
         run: () => {
           if (musicPlayer.playback.queue.length === 0) {
             playTracks(album.tracks);
           } else {
             musicPlayer.addToQueue(album.tracks);
-            showToast(`Queued ${pluralize(album.tracks.length, 'song')}`);
+            showToast(t('Queued {songs}', { songs: pluralize(album.tracks.length, 'song') }));
           }
         },
       },
@@ -360,12 +364,12 @@ function createArtistScreen(artistName, artistAlbums) {
     naturalCompare(first.title, second.title);
   return createBrowseScreen({
     watermark: 'music',
-    sectionLabel: 'ARTISTS',
+    sectionLabel: t('ARTISTS'),
     title: [artistName, pluralize(artistAlbums.length, 'album')],
     view: 'tiles',
     modes: [
-      { label: 'Play all', run: () => playTracks(allTracks()) },
-      { label: 'Shuffle all', run: () => playTracks(allTracks(), 0, true) },
+      { label: t('Play all'), run: () => playTracks(allTracks()) },
+      { label: t('Shuffle all'), run: () => playTracks(allTracks(), 0, true) },
     ],
     items: artistAlbums.slice().sort(byYearThenTitle).map(createAlbumTile),
   });
@@ -381,12 +385,12 @@ function createSongListScreen(listName, tracks) {
   const songs = tracks.slice().sort((first, second) => naturalCompare(first.title, second.title));
   const screen = createBrowseScreen({
     watermark: 'music',
-    sectionLabel: 'GENRES',
+    sectionLabel: t('GENRES'),
     title: [listName, pluralize(songs.length, 'song')],
     view: 'rows',
     modes: [
-      { label: 'Play all', run: () => playTracks(songs) },
-      { label: 'Shuffle', run: () => playTracks(songs, 0, true) },
+      { label: t('Play all'), run: () => playTracks(songs) },
+      { label: t('Shuffle'), run: () => playTracks(songs, 0, true) },
     ],
     items: songs.map((track) => createSongRow(track, songs)),
   });
@@ -402,13 +406,13 @@ function createQueueScreen() {
   const queue = musicPlayer.playback.queue;
   const screen = createBrowseScreen({
     watermark: 'music',
-    sectionLabel: 'NOW PLAYING',
-    title: ['Queue', pluralize(queue.length, 'song')],
+    sectionLabel: t('NOW PLAYING'),
+    title: [t('Queue'), pluralize(queue.length, 'song')],
     view: 'rows',
     numbered: true,
     modes: [
       {
-        label: 'Clear queue',
+        label: t('Clear queue'),
         run: () => {
           musicPlayer.stop();
           goBack();
@@ -448,28 +452,28 @@ function createNowPlayingScreen() {
   const buildModes = () => {
     // Nesne yıkımı: shuffle alanı isShuffled adıyla alınır
     const { shuffle: isShuffled, repeat } = musicPlayer.playback;
-    // Tekrar kipine göre etiketin sonuna eklenecek yazı ("Repeat all", "Repeat one")
-    const repeatNote = { off: '', all: ' all', one: ' one' }[repeat];
+    // Tekrar kipine göre etiket: "Repeat", "Repeat all" ya da "Repeat one" (her biri sözlükte)
+    const repeatLabel = { off: 'Repeat', all: 'Repeat all', one: 'Repeat one' }[repeat];
     return [
       {
-        label: musicPlayer.audio.paused ? 'Play' : 'Pause',
+        label: t(musicPlayer.audio.paused ? 'Play' : 'Pause'),
         run: () => musicPlayer.togglePlayback(),
       },
-      { label: 'View queue', run: () => openScreen(createQueueScreen()) },
-      { label: 'Shuffle', isOn: isShuffled, run: () => musicPlayer.setShuffle(!isShuffled) },
+      { label: t('View queue'), run: () => openScreen(createQueueScreen()) },
+      { label: t('Shuffle'), isOn: isShuffled, run: () => musicPlayer.setShuffle(!isShuffled) },
       {
-        label: `Repeat${repeatNote}`,
+        label: t(repeatLabel),
         isOn: repeat !== 'off',
         run: () => musicPlayer.cycleRepeat(),
       },
       {
         // Görselleştirici ayarı tersine çevrilip hemen localStorage'a kaydedilir (Update)
-        label: 'Visualizer',
+        label: t('Visualizer'),
         isOn: getSetting('visualizer'),
         run: () => saveSettings({ visualizer: !getSetting('visualizer') }),
       },
       {
-        label: 'Stop',
+        label: t('Stop'),
         run: () => {
           musicPlayer.stop();
           goBack();
@@ -543,7 +547,7 @@ function createNowPlayingScreen() {
     const track = musicPlayer.currentTrack();
     const element = cloneTemplate('now-playing-template');
     screen.element = element;
-    selectElement('.title-main', element).textContent = track ? track.title : 'Nothing playing';
+    selectElement('.title-main', element).textContent = track ? track.title : t('Nothing playing');
     selectElement('.title-sub', element).textContent = track
       ? `${track.artist} · ${track.album}`
       : '';
@@ -587,7 +591,7 @@ function createNowPlayingScreen() {
     });
     if (track && track.coverUrl) {
       cover.src = track.coverUrl;
-      cover.alt = `Cover of ${track.album}`;
+      cover.alt = t('Cover of {name}', { name: track.album });
       cover.hidden = false;
       glyph.hidden = true;
       // Kapak, CSS değişkeni (--hero) olarak verilir: CSS onu bulanık arka plan yapar

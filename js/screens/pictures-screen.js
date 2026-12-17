@@ -22,12 +22,12 @@ function createPicturesScreen() {
   // tarama sürerken gösterilecek bekleme metni
   const screen = createBrowseScreen({
     watermark: 'pictures',
-    sectionLabel: 'MY PICTURES',
-    title: ['My Pictures', ''],
+    sectionLabel: t('MY PICTURES'),
+    title: [t('My Pictures'), ''],
     view: 'tiles',
     modes: [],
     searchable: true,
-    loading: 'Looking through your picture folders',
+    loading: t('Looking through your picture folders'),
   });
 
   // Sıralama komutu üretir: komut seçilince ölçütü değiştirip listeyi yeniden çizer.
@@ -43,7 +43,7 @@ function createPicturesScreen() {
     withAddFolderMode(
       [
         {
-          label: 'Play slide show',
+          label: t('Play slide show'),
           // bütün klasörlerin resimleri tek listede (flatMap) baştan itibaren gösterilir
           run: () =>
             photoViewer.open(
@@ -52,8 +52,8 @@ function createPicturesScreen() {
               true,
             ),
         },
-        { label: 'Sort by name', isOn: sortBy === 'name', run: selectSort('name') },
-        { label: 'Sort by date', isOn: sortBy === 'date', run: selectSort('date') },
+        { label: t('Sort by name'), isOn: sortBy === 'name', run: selectSort('name') },
+        { label: t('Sort by date'), isOn: sortBy === 'date', run: selectSort('date') },
       ],
       addFolder,
       roots.length === 0,
@@ -119,7 +119,7 @@ function createPicturesScreen() {
       modes: buildModes(),
       view: 'tiles',
       items: sorted.map(createFolderTile),
-      empty: 'No pictures found in your folders.',
+      empty: t('No pictures found in your folders.'),
     });
   }
 
@@ -141,7 +141,10 @@ function createPicturesScreen() {
     folders = groupByFolder(files);
     screen.updateSpec({
       loading: null,
-      status: `${pluralize(files.length, 'picture')} in ${pluralize(folders.length, 'folder')}`,
+      status: t('{pictures} in {folders}', {
+        pictures: pluralize(files.length, 'picture'),
+        folders: pluralize(folders.length, 'folder'),
+      }),
     });
     showFolders();
   }
@@ -155,7 +158,7 @@ function createPicturesScreen() {
     reportProblem('Loading My Pictures', error);
     screen.updateSpec({
       loading: null,
-      empty: { title: 'Your pictures could not be read.', hint: error.message },
+      empty: { title: t('Your pictures could not be read.'), hint: error.message },
     });
   }
 
@@ -171,7 +174,7 @@ function createPicturesScreen() {
     }
     // Kullanıcı seçimi iptal ettiyse (false) hiçbir şey yapma
     if (!(await pickFolderIntoLibraries('pictures'))) return;
-    screen.updateSpec({ loading: 'Looking through your picture folders', items: [] });
+    screen.updateSpec({ loading: t('Looking through your picture folders'), items: [] });
     await loadLibrary().catch(showLoadProblem);
   }
 
@@ -210,7 +213,7 @@ function createPhotoFolderScreen(folder) {
   };
   const buildModes = () => [
     {
-      label: 'Play slide show',
+      label: t('Play slide show'),
       // vurgu bir resmin üzerindeyse gösteri o resimden başlar, değilse ilk resimden
       run: () =>
         photoViewer.open(
@@ -219,8 +222,8 @@ function createPhotoFolderScreen(folder) {
           true,
         ),
     },
-    { label: 'Sort by name', isOn: sortBy === 'name', run: selectSort('name') },
-    { label: 'Sort by date', isOn: sortBy === 'date', run: selectSort('date') },
+    { label: t('Sort by name'), isOn: sortBy === 'name', run: selectSort('name') },
+    { label: t('Sort by date'), isOn: sortBy === 'date', run: selectSort('date') },
   ];
 
   /**
